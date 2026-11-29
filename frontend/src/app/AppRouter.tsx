@@ -33,6 +33,9 @@ import { VnpayReturnPage } from '../modules/receptionist/pages/VnpayReturnPage';
 import { ChatbotLauncher } from '../modules/patient/components/chatbot/ChatbotLauncher';
 
 const ClinicManagerWorkspacePage = lazy(() => import('../modules/clinic-manager/pages/ClinicManagerWorkspacePage').then(module => ({ default: module.ClinicManagerWorkspacePage })));
+const PredictionDemoPage = import.meta.env.DEV && import.meta.env.VITE_PREDICTION_DEMO === 'true'
+  ? lazy(() => import('../modules/doctor/pages/PredictionDemoPage').then(module => ({ default: module.PredictionDemoPage })))
+  : null;
 
 function Redirect({ to }: { to: string }) {
   useEffect(() => navigate(to, { replace: true }), [to]);
@@ -150,6 +153,9 @@ function Routes() {
   }, []);
 
   if (path === '/vnpay/return') return <VnpayReturnPage />;
+
+  if (path === '/demo/du-doan-sinh-non' && PredictionDemoPage)
+    return <Suspense fallback={<main className="app-loading">Đang mở bản demo…</main>}><PredictionDemoPage /></Suspense>;
 
   if (auth.status === 'loading')
     return (

@@ -1,0 +1,8 @@
+*
+!requirements.txt
+!api/
+!api/**
+!MAII_v1_rerun/
+!MAII_v1_rerun/NAT2024_MAIIv1_FULL_MODEL.pt
+**/__pycache__/
+api/test_*.py

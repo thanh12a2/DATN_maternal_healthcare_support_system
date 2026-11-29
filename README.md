@@ -30,17 +30,21 @@ git --version
 Lệnh khuyến nghị cho máy development mới:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1 -Mode Docker -SeedDemo
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1 -Mode Docker
 ```
 
 Script sẽ:
 
-1. Tạo `.env` từ `.env.example`.
+1. Tạo `.env` từ `.env.example` trong bản clone nhánh `mvp`.
 2. Sinh RSA keys và local secrets trong `scripts/keys/`.
 3. Validate Docker Compose.
 4. Build image và khởi động toàn bộ stack.
 5. Chạy các migration service.
-6. Tự động seed toàn diện 14 dịch vụ bằng `seed_system_data.js` (hoặc dùng `-NoSeed` nếu muốn bỏ qua).
+6. Trên database development mới, khởi tạo 5 chuyên khoa, 20 dịch vụ, 12 bác sĩ và 4 lễ tân cùng dữ liệu nền bằng `services/seed_system_data.js`. Có thể dùng `-NoSeed` để bỏ qua bước này.
+
+Project Docker là `maternal-healthcare-support-system`. Web chạy ở `http://localhost:3000` và gateway ở `http://localhost:8080`. Sau khi HIS đã seed, làm theo phần **Run the chatbot with DATN on Windows** trong [RAG-chatbot](https://github.com/wgnamlabs/vietnamese-maternal-health-rag/tree/main) để tạo container `qdrant`, đồng bộ danh mục theo UUID của HIS này và chạy API chatbot.
+
+RAG mặc định nghe cổng `8000`. Nếu cổng này đang được dùng, đặt ví dụ `$env:RAG_ASSISTANT_PORT = '18031'` trước khi chạy setup DATN rồi dùng `& $py -m uvicorn web_app:app --host 0.0.0.0 --port 18031` ở bước chạy API trong repo RAG. Sau khi đổi giá trị này trên stack đã tạo, chạy `docker compose up -d --no-deps --force-recreate kong-init` và kiểm tra init thoát mã 0.
 
 Nếu muốn cấu hình nhưng chưa chạy Docker:
 
@@ -70,7 +74,7 @@ Các lựa chọn:
 powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1 -Mode Local
 ```
 
-Lệnh này khởi động các database cần thiết, generate Prisma client, chạy migration và seed dữ liệu nền. Sau khi hoàn tất, chạy app local theo [mục 6](#6-chạy-app-local-sau-khi-chọn-local).
+Lệnh này khởi động các database cần thiết, generate Prisma client, chạy Prisma migrations và dùng cùng seed chính khi các database còn mới. Sau khi hoàn tất, chạy app local theo [mục 6](#6-chạy-app-local-sau-khi-chọn-local).
 
 Không gọi `scripts/setup-local.ps1` trực tiếp trong workflow mới. File này là implementation nội bộ được `setup.ps1` gọi để tương thích.
 
@@ -229,6 +233,13 @@ Các service còn lại ưu tiên chạy bằng Docker Compose để bảo đả
 
 ## 7. Kiểm tra, seed và dừng
 
+### Chọn đúng quy trình theo dữ liệu hiện có
+
+- **Database development mới** chạy setup Docker hoặc Local. Cả hai dùng seed chính sau khi migrations đã thành công. Ảnh dịch vụ, bác sĩ và lễ tân dùng 36 URL Cloudinary sẵn có, ảnh chuyên khoa dùng map 5 mã phía frontend.
+- **Database đã có dữ liệu** setup bỏ qua seed. Muốn chuyển danh mục, dùng scripts/integrate-reviewed-catalog.cjs trong thư mục services. Xem services/scripts/CATALOG_INTEGRATION.md về backup, dry-run, xác minh giao dịch đang mở và rollback.
+- Dữ liệu nội dung y khoa ở DRAFT, phục vụ môi trường demo. Năm dịch vụ mới và MM_PREECLAMPSIA_SCREEN chưa mở đặt. Chạy khởi tạo với dữ liệu mô phỏng và cấu hình development.
+
+
 ```powershell
 # Validate compose
 docker compose config --quiet
@@ -320,3 +331,87 @@ $env:QA_PROFILE_IMAGE_SMOKE='1'
 $env:QA_ADMIN_PASSWORD='<mật khẩu admin local>'
 node services/scripts/profile-image-smoke.cjs
 ```
+
+## 12. Dự đoán sinh non trong cổng bác sĩ
+
+MAII-v1 chạy bằng Python/PyTorch CPU trong `prediction-service`. Bác sĩ gọi qua Doctor Service với JWT hiện có. Trong cổng bác sĩ, mở **Dự đoán sinh non** trên thanh công cụ hoặc tab cùng tên trong ca khám; đường dẫn trực tiếp là `/workspace/doctor/prediction`.
+
+Đặt `PREDICTION_INTERNAL_TOKEN` trong `.env` thành một chuỗi ngẫu nhiên dài, dùng chung cho Doctor Service và worker. Không đưa token này vào biến `VITE_*` hoặc mã trình duyệt. `PREDICTION_WORKER_URL` mặc định khi chạy local là `http://127.0.0.1:5019`; Compose tự đổi thành địa chỉ nội bộ `http://prediction-service:5019` và không mở cổng worker ra host.
+
+Với stack Docker đã cấu hình ở phần 2:
+
+```powershell
+docker compose up -d --build prediction-service doctor-service frontend
+```
+
+Chạy worker trực tiếp trên máy cần Python 3.14. Từ project root:
+
+```powershell
+python -m venv prediction-model/.venv
+prediction-model/.venv/Scripts/python -m pip install -r prediction-model/requirements-dev.txt
+$env:PREDICTION_INTERNAL_TOKEN='<giá trị đã đặt trong .env>'
+cd prediction-model
+.venv/Scripts/python -m uvicorn api.main:app --host 127.0.0.1 --port 5019 --no-access-log
+```
+
+Terminal chạy Doctor Service cũng cần `PREDICTION_INTERNAL_TOKEN` cùng giá trị và `PREDICTION_WORKER_URL=http://127.0.0.1:5019`, ngoài cấu hình DB/JWT đã hướng dẫn. Không cần GPU hoặc chạy lại notebook huấn luyện.
+
+API qua gateway:
+
+- `GET /api/doctors/me/preterm-prediction/model`: danh sách 32 biến, phiên bản checkpoint và ngưỡng.
+- `POST /api/doctors/me/preterm-prediction/predict`: body gồm `modelSha256` từ API trên và `features` chứa đủ 32 khóa. Dùng `null` cho thông tin chưa biết; chuỗi, boolean, NaN, thiếu/thừa khóa và toàn bộ null bị từ chối.
+- Tám chỉ báo đã xác nhận từ bài báo có lựa chọn Có/Không, API nhận 1/0 tương ứng; các chỉ báo này không nhận giá trị ngoài 0/1/null. `rf_cesarn` là số lần sinh mổ trước và vẫn là ô nhập số.
+- Mỗi trường có câu hỏi gợi ý cho bác sĩ và mục **Cách nhập**; ô số có đơn vị, giới hạn và nút − / +. Các phân nhóm NVSS đã xác minh dùng danh sách tên để chọn. Ba trường `mar_p`, `mbrace`, `x_precare5` được gắn nhãn **Cần mã từ hồ sơ** vì chưa có converter xác minh mã sau chuẩn hóa; thiếu mã thì chọn Chưa biết.
+- Cả hai endpoint chỉ dành cho role `DOCTOR`. Điểm trả về là thang 0–1 chưa hiệu chỉnh, **không phải tỷ lệ phần trăm nguy cơ**. Các biến nhận mã số đã xử lý theo NAT2024; xem [contract và giới hạn](prediction-model/README.md).
+
+Chạy kiểm thử từ project root:
+
+```powershell
+prediction-model/.venv/Scripts/python -m pytest prediction-model/api -q
+cd services
+npm.cmd test -- --runInBand --testPathPatterns=prediction.http.spec.ts
+npx.cmd nest build doctor-service
+cd ../frontend
+npm.cmd test -- --run src/modules/doctor/components/DoctorPretermPrediction.test.tsx src/modules/doctor/components/DoctorConsultationDetail.test.tsx
+npm.cmd run build
+cd ..
+```
+
+Để chạy thêm kiểm thử Doctor Service gọi worker thật, giữ worker đang chạy rồi chạy trong terminal khác từ project root:
+
+```powershell
+$env:PREDICTION_TEST_WORKER_URL='http://127.0.0.1:5019'
+$env:PREDICTION_TEST_INTERNAL_TOKEN='<token của worker đang chạy>'
+cd services
+npm.cmd test -- --runInBand --testPathPatterns=prediction.http.spec.ts
+cd ..
+```
+
+Kiểm thử mô hình trích riêng hai class mạng và hàm chuẩn hóa từ notebook được cung cấp để đối chiếu điểm của checkpoint; không thực thi quá trình huấn luyện hay các cell truy cập dữ liệu Kaggle.
+
+### Demo tương tác trên máy local
+
+Các câu trả lời phân nhóm hiển thị thành checkbox; mỗi nhóm chỉ chọn một mục và bấm lại mục đã chọn để xóa. API vẫn nhận một mã số cho mỗi biến. Trang demo dùng lại biểu mẫu của cổng bác sĩ, có hai ca tổng hợp để nạp thử và tính bằng checkpoint thật.
+
+Khi bấm Tính dự đoán, biểu mẫu thu gọn thành thanh tóm tắt và hiển thị animation xử lý ở giữa trang. Kết quả xuất hiện tại cùng vị trí, với điểm số, ngưỡng và thông tin lần tính. Chỉnh sửa dữ liệu mở lại biểu mẫu và giữ các giá trị đã nhập; Đánh giá mới xóa dữ liệu để bắt đầu lại. Có thể Hủy và chỉnh sửa khi đang chờ. Luồng hỗ trợ thiết bị bật giảm chuyển động.
+
+Ở terminal worker, từ project root:
+
+```powershell
+$env:PREDICTION_INTERNAL_TOKEN='<token dành riêng cho demo local>'
+cd prediction-model
+.venv/Scripts/python -m uvicorn api.main:app --host 127.0.0.1 --port 5019 --no-access-log
+```
+
+Ở terminal frontend, từ project root:
+
+```powershell
+$env:PREDICTION_INTERNAL_TOKEN='<cùng token của worker demo>'
+$env:VITE_PREDICTION_DEMO='true'
+cd frontend
+npm.cmd run dev -- --host 127.0.0.1 --port 3010
+```
+
+Mở `http://127.0.0.1:3010/demo/du-doan-sinh-non`, bấm **Nạp ca mẫu A** hoặc **Nạp ca mẫu B**, sau đó **Tính dự đoán**. Với checkpoint hiện tại, điểm lần lượt xấp xỉ 0,0994 và 0,6650; đây là điểm chưa hiệu chỉnh, không phải phần trăm nguy cơ. Có thể sửa / bỏ chọn câu trả lời để tính lại.
+
+Demo chỉ bật khi chạy development với cờ trên. Proxy chỉ nhận kết nối loopback tới hai endpoint metadata/predict, giữ token ở Vite server. Bản production không có route demo; API bác sĩ vẫn yêu cầu đăng nhập như trước.

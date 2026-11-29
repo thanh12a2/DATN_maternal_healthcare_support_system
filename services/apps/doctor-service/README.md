@@ -13,6 +13,8 @@ Service sở hữu `Doctor`, `DoctorProfile`, `Specialty`, `DoctorSpecialty`, `D
 - OpenAPI: `docs/api-specs/doctor-service.yaml`
 - Health: `GET /health`
 
+API dự đoán sinh non: `GET /doctors/me/preterm-prediction/model` và `POST /doctors/me/preterm-prediction/predict`, chỉ dành cho role `DOCTOR`. Doctor Service gọi Python worker bằng token nội bộ; xem [contract mô hình](../../../prediction-model/README.md) và [cấu hình tại README gốc](../../../README.md#12-dự-đoán-sinh-non-trong-cổng-bác-sĩ).
+
 Business routes yêu cầu Bearer JWT. Role/ownership được kiểm tra trong service; `/internal/*` không có route public trong Kong config.
 
 ## Run nhanh

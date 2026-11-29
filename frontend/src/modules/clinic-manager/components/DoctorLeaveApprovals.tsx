@@ -5,6 +5,7 @@ import {
   cancelDoctorLeave, listDoctorLeaveRequests, reviewDoctorLeave,
   type DoctorLeaveRequest,
 } from '../../../services/doctor';
+import { listManagerAppointmentsOverlappingShift, type ManagerAppointment } from '../../../services/clinicManager';
 
 const reasonNames: Record<string, string> = {
   PERSONAL_LEAVE: 'Việc cá nhân', SICK_LEAVE: 'Nghỉ ốm',
@@ -26,6 +27,8 @@ export function DoctorLeaveApprovals({ request, onChanged }: {
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
   const [showHistory, setShowHistory] = useState(false);
+  const [conflicts, setConflicts] = useState<Record<string, ManagerAppointment[]>>({});
+  const [conflictErrors, setConflictErrors] = useState<Record<string, string>>({});
   async function reload() {
     const rows = await listDoctorLeaveRequests(request);
     setItems(rows);
@@ -54,12 +57,22 @@ export function DoctorLeaveApprovals({ request, onChanged }: {
       if (action === 'cancel') await cancelDoctorLeave(request, item, reason);
       else await reviewDoctorLeave(request, item, action === 'approve', reason);
       await Promise.all([reload(), onChanged()]);
+      setConflicts(previous => { const next = { ...previous }; delete next[item.id]; return next; });
       setNotice(action === 'approve' ? 'Đã duyệt nghỉ ca. Giờ của ca này không còn cho bệnh nhân đặt.' :
         action === 'reject' ? 'Đã từ chối yêu cầu. Ca làm vẫn được mở để đặt lịch.' : 'Đã hủy quyết định nghỉ ca.');
     } catch (error) {
       setNotice(error instanceof ApiError && error.code === 'SHIFT_HAS_APPOINTMENTS'
-        ? 'Ca đã có lịch hẹn. Hãy đổi hoặc hủy các lịch hẹn trong ca trước khi duyệt nghỉ.'
+        ? 'Ca đã có lịch hẹn. Hãy xử lý các lịch bên dưới trước khi duyệt nghỉ.'
         : error instanceof Error ? error.message : 'Không thể xử lý yêu cầu.');
+      if (error instanceof ApiError && error.code === 'SHIFT_HAS_APPOINTMENTS') {
+        try {
+          const rows = await listManagerAppointmentsOverlappingShift(request, item.doctorId, item.startAt, item.endAt);
+          setConflicts(previous => ({ ...previous, [item.id]: rows }));
+          setConflictErrors(previous => ({ ...previous, [item.id]: '' }));
+        } catch (lookupError) {
+          setConflictErrors(previous => ({ ...previous, [item.id]: lookupError instanceof Error ? lookupError.message : 'Không tải được lịch hẹn bị ảnh hưởng.' }));
+        }
+      }
       await reload().catch(() => undefined);
     } finally {
       setBusyId('');
@@ -90,6 +103,13 @@ export function DoctorLeaveApprovals({ request, onChanged }: {
                 <button disabled={!!busyId} onClick={() => void decide(item, 'reject')}>Từ chối</button></> :
                 <button disabled={!!busyId} onClick={() => void decide(item, 'cancel')}>Hủy duyệt</button>}
             </div>}
+          {(conflicts[item.id] || conflictErrors[item.id]) && <div className="clinic-leave-conflicts">
+            <strong>Lịch hẹn trong ca cần xử lý</strong>
+            {conflictErrors[item.id] ? <p role="alert">{conflictErrors[item.id]}</p> : conflicts[item.id]?.length ?
+              <ul>{conflicts[item.id].map(appointment => <li key={appointment.id}><b>{appointment.appointmentCode || appointment.id.slice(0, 8)}</b> · {appointment.startAt ? new Date(appointment.startAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa có giờ'} · {appointment.status}</li>)}</ul> :
+              <p>Không thấy lịch hẹn còn mở trong ca. Làm mới và thử duyệt lại.</p>}
+            <p>Phối hợp lễ tân dời lịch hoặc phân lại bác sĩ, sau đó thử duyệt lại.</p>
+          </div>}
         </div>)}</div>}
     {notice && <p className="clinic-note" role="status">{notice}</p>}
   </section>;

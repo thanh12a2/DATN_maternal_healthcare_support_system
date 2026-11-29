@@ -5,6 +5,7 @@ import { PlatformModule, PublicJwtGuard, RabbitMqModule } from '@platform';
 import { AppointmentDatabaseModule } from './database/database.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { AppointmentServiceController } from './appointment-service.controller';
+
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -16,4 +17,5 @@ import { AppointmentServiceController } from './appointment-service.controller';
   controllers: [AppointmentServiceController],
   providers: [{ provide: APP_GUARD, useExisting: PublicJwtGuard }],
 })
+
 export class AppointmentServiceModule {}

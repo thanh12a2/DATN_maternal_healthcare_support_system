@@ -1,6 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { PublicHttp } from '@platform';
 import { AppointmentPrismaService } from './database/prisma.service';
+
 @Controller()
 export class AppointmentServiceController {
   constructor(private readonly db: AppointmentPrismaService) {}

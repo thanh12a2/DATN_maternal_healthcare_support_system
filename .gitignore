@@ -27,6 +27,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 package-lock.json
+!frontend/package-lock.json
 !services/package-lock.json
 yarn.lock
 pnpm-lock.yaml
@@ -124,3 +125,36 @@ docs/admin-functional-repair-report.md
 services/data/profile-images/
 
 docs/
+!docs/
+docs/*
+!docs/service_specs/
+docs/service_specs/*
+!docs/service_specs/clinic-manager-portal-spec.md
+
+Kich_ban_test_chuc_nang_chinh.xlsx
+Kich_ban_test_toan_he_thong.xlsx
+.tmp/
+
+# Local assistant/browser sessions and generated API workspace state
+/.taste-skill/
+/.postman/
+/.playwright-mcp/
+
+# Generated Compose exports may contain resolved local environment values
+/compose-dump*.yml
+/compose-dump*.yaml
+
+# Manual QA runs, screenshots, reports and generated Excel checklists
+/docs/testing/
+/docs/qa/
+/test-reports/
+/Kich_ban_test*.xlsx
+
+# Research outputs are local; keep inference code, its reference notebook,
+# and the checkpoint required by prediction-model/Dockerfile and API tests.
+/prediction-model/FINAL_MAII_NAT2024_ANALYSIS/
+/prediction-model/MAII_v1_rerun/*
+!/prediction-model/MAII_v1_rerun/NAT2024_MAIIv1_FULL_MODEL.pt
+/prediction-model/01-preprocessing-*.ipynb
+/prediction-model/MAII_manuscript_LaTeX.pdf
+/prediction-model/.ipynb_checkpoints/

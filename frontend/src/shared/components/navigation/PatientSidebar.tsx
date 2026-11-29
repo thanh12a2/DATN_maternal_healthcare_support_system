@@ -215,16 +215,9 @@ const workspaceNav: Record<Exclude<Role, 'PATIENT'>, NavItem[]> = {
     { label: 'Ghi chú điều dưỡng', icon: 'notes', href: 'notes' },
   ],
   CLINIC_MANAGER: [
-    { label: 'Tổng quan', icon: 'home', href: 'overview' },
-    { label: 'Nhân sự', icon: 'users', href: 'staff' },
-    { label: 'Bác sĩ & ca làm', icon: 'stethoscope', href: 'doctors' },
-    { label: 'Lễ tân', icon: 'clipboard', href: 'receptionists' },
-    { label: 'Dịch vụ & giá', icon: 'settings', href: 'services' },
-    { label: 'Lịch hẹn', icon: 'calendar', href: 'appointments' },
-    { label: 'Bệnh nhân', icon: 'search', href: 'patients' },
-    { label: 'Hóa đơn', icon: 'clipboard', href: 'billing' },
-    { label: 'Hồ sơ khám', icon: 'notes', href: 'encounters' },
-    { label: 'Báo cáo', icon: 'report', href: 'reports' },
+    { label: 'Lịch toàn phòng khám', icon: 'calendar', href: 'overview' },
+    { label: 'Xếp ca bác sĩ', icon: 'stethoscope', href: 'doctors' },
+    { label: 'Đơn xin nghỉ', icon: 'clipboard', href: 'leave-requests' },
   ],
   ADMIN: [
     { label: 'Dashboard', icon: 'home', href: 'overview' },
@@ -255,8 +248,10 @@ export function PatientSidebar({
   const auth = useAuthSession();
   const role = auth.user?.role as Role | undefined;
   const isAdmin = role === 'ADMIN';
+  const isStaffShell = isAdmin || role === 'CLINIC_MANAGER';
   const storageKey =
-    role === 'ADMIN' ? 'an-tam-admin-sidebar-collapsed' : STORAGE_KEY;
+    role === 'ADMIN' ? 'an-tam-admin-sidebar-collapsed' :
+      role === 'CLINIC_MANAGER' ? 'an-tam-clinic-manager-sidebar-collapsed' : STORAGE_KEY;
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return window.localStorage.getItem(storageKey) === 'true';
@@ -317,10 +312,10 @@ export function PatientSidebar({
     <>
       <img
         src="/brand/logo-symbol-cropped.png"
-        alt={isAdmin ? '' : 'Tâm An'}
+        alt={isStaffShell ? '' : 'Tâm An'}
         style={{ width: 28, height: 28, objectFit: 'contain' }}
       />
-      <div className={isAdmin ? 'admin-sidebar-brand-copy' : undefined}>
+      <div className={isStaffShell ? 'admin-sidebar-brand-copy' : undefined}>
         <strong>Tâm An Hospital</strong>
         <span>
           {isAdmin
@@ -337,7 +332,7 @@ export function PatientSidebar({
       className={`patient-nav-shell ${collapsed ? 'is-collapsed' : ''} ${mobileOpen ? 'is-mobile-open' : ''}`}
     >
       <button
-        className={`patient-menu-toggle patient-mobile-menu ${isAdmin ? 'admin-mobile-brand' : ''}`}
+        className={`patient-menu-toggle patient-mobile-menu ${isStaffShell ? 'admin-mobile-brand' : ''}`}
         type="button"
         aria-label={
           mobileOpen ? 'Đóng thanh điều hướng' : 'Mở thanh điều hướng'
@@ -345,7 +340,7 @@ export function PatientSidebar({
         aria-expanded={mobileOpen}
         onClick={() => setMobileOpen((v) => !v)}
       >
-        {isAdmin ? (
+        {isStaffShell ? (
           <img src="/brand/logo-symbol-cropped.png" alt="" />
         ) : (
           <MenuGlyph />
@@ -353,7 +348,7 @@ export function PatientSidebar({
       </button>
       <aside className="patient-sidebar" aria-label="Điều hướng chính">
         <div className="patient-sidebar-head">
-          {!isAdmin && (
+          {!isStaffShell && (
             <button
               className="patient-menu-toggle"
               type="button"
@@ -372,7 +367,7 @@ export function PatientSidebar({
               <MenuGlyph />
             </button>
           )}
-          {isAdmin ? (
+          {isStaffShell ? (
             <button
               className="patient-sidebar-brand admin-sidebar-brand"
               type="button"
@@ -436,8 +431,8 @@ export function PatientSidebar({
                 key={item.href}
                 className="patient-nav-item"
                 href={item.href}
-                aria-label={isAdmin ? item.label : undefined}
-                title={isAdmin ? item.label : undefined}
+                aria-label={isStaffShell ? item.label : undefined}
+                title={isStaffShell ? item.label : undefined}
                 aria-current={
                   isActive(pathname, item.href) ? 'page' : undefined
                 }
@@ -454,8 +449,8 @@ export function PatientSidebar({
         <button
           className="patient-logout"
           type="button"
-          aria-label={isAdmin ? 'Đăng xuất' : undefined}
-          title={isAdmin ? 'Đăng xuất' : undefined}
+          aria-label={isStaffShell ? 'Đăng xuất' : undefined}
+          title={isStaffShell ? 'Đăng xuất' : undefined}
           onClick={onLogout}
         >
           <span className="patient-nav-icon">

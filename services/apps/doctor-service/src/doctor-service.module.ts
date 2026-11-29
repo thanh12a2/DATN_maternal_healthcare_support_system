@@ -8,6 +8,7 @@ import { RequestIdMiddleware } from './common/request-id.middleware';
 import { DoctorsModule } from './doctors/doctors.module';
 import { PlatformModule } from '@platform';
 import { DoctorGrpcController } from './grpc/doctor-grpc.controller';
+import { PredictionModule } from './prediction/prediction.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { DoctorGrpcController } from './grpc/doctor-grpc.controller';
     DatabaseModule,
     DoctorAuthModule,
     DoctorsModule,
+    PredictionModule,
     PlatformModule,
   ],
   controllers: [DoctorServiceController, DoctorGrpcController],
