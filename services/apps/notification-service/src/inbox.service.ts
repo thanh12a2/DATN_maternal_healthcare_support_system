@@ -8,23 +8,28 @@ export class InboxService {
     const parsed = Number(rawPage ?? 1);
     const page = Number.isSafeInteger(parsed) && parsed > 0 && parsed <= 10000 ? parsed : 1;
     const pageSize = 20;
-    const where = { recipientAccountId, ...(role === 'DOCTOR' ? { NOT: { eventType: { startsWith: 'appointment.' } } } : {}) };
+    const where = { recipientAccountId, deletedAt: null, ...(role === 'DOCTOR' ? { NOT: { eventType: { startsWith: 'appointment.' } } } : {}) };
     const [items, total] = await Promise.all([
       this.db.notification.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * pageSize, take: pageSize, select: { id: true, category: true, title: true, body: true, resourceType: true, resourceId: true, readAt: true, createdAt: true } }),
       this.db.notification.count({ where }),
     ]);
     return { items, page, pageSize, total };
   }
-  async unreadCount(recipientAccountId: string, role?: string) { return { count: await this.db.notification.count({ where: { recipientAccountId, readAt: null, ...(role === 'DOCTOR' ? { NOT: { eventType: { startsWith: 'appointment.' } } } : {}) } }) }; }
+  async unreadCount(recipientAccountId: string, role?: string) { return { count: await this.db.notification.count({ where: { recipientAccountId, deletedAt: null, readAt: null, ...(role === 'DOCTOR' ? { NOT: { eventType: { startsWith: 'appointment.' } } } : {}) } }) }; }
   async read(recipientAccountId: string, id: string) {
-    const exists = await this.db.notification.findFirst({ where: { id, recipientAccountId }, select: { id: true } });
+    const exists = await this.db.notification.findFirst({ where: { id, recipientAccountId, deletedAt: null }, select: { id: true } });
     if (!exists) throw new NotFoundException('Notification not found');
-    await this.db.notification.updateMany({ where: { id, recipientAccountId, readAt: null }, data: { readAt: new Date() } });
+    await this.db.notification.updateMany({ where: { id, recipientAccountId, deletedAt: null, readAt: null }, data: { readAt: new Date() } });
     return { success: true };
   }
-  async readAll(recipientAccountId: string) {
+  async readAll(recipientAccountId: string, role?: string) {
     const cutoff = new Date();
-    const result = await this.db.notification.updateMany({ where: { recipientAccountId, readAt: null, createdAt: { lte: cutoff } }, data: { readAt: cutoff } });
+    const result = await this.db.notification.updateMany({ where: { recipientAccountId, deletedAt: null, readAt: null, createdAt: { lte: cutoff }, ...(role === 'DOCTOR' ? { NOT: { eventType: { startsWith: 'appointment.' } } } : {}) }, data: { readAt: cutoff } });
     return { updated: result.count };
+  }
+  async deleteAll(recipientAccountId: string, role?: string) {
+    const cutoff = new Date();
+    const result = await this.db.notification.updateMany({ where: { recipientAccountId, deletedAt: null, createdAt: { lte: cutoff }, ...(role === 'DOCTOR' ? { NOT: { eventType: { startsWith: 'appointment.' } } } : {}) }, data: { deletedAt: cutoff } });
+    return { deleted: result.count };
   }
 }

@@ -9,7 +9,7 @@ describe('reception notifications', () => {
   it('shows one reception list without the old work tabs', async () => {
     request.mockResolvedValue({ data: { items: [], availableCount: 0, nextCursor: null } });
     render(<ReceptionWorkBell />);
-    fireEvent.click(screen.getByLabelText('Công việc tiếp nhận, 0 cần chú ý'));
+    fireEvent.click(screen.getByLabelText('Công việc tiếp nhận, 0 chưa đọc'));
     await waitFor(() => expect(screen.getByText('Không có case tiếp nhận cần xử lý.')).toBeTruthy());
     expect(screen.queryByRole('tab')).toBeNull();
   });

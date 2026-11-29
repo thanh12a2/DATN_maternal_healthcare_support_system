@@ -64,7 +64,7 @@
   let target = 0, position = 0, velocity = 0, targetPitch = -.27, pitch = -.27;
   let sway = 0, swayVelocity = 0, flare = 0;
   let selected = null, featured = 0, progress = 0, currentCaption = -1;
-  let drag = null, wheelTimer, closeTimer, frame = 0, lastTime = 0, visible = true;
+  let drag = null, closeTimer, frame = 0, lastTime = 0, visible = true;
 
   function measure() {
     width = stage.clientWidth;
@@ -103,7 +103,6 @@
     selected = featured = index;
     target = nearest(index);
     if (!entering) position = target;
-    clearTimeout(wheelTimer);
     clearTimeout(closeTimer);
     root.classList.remove('is-closing');
     velocity = 0;
@@ -245,7 +244,6 @@
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: target,
       tilt: targetPitch, index: hit(event.clientX, event.clientY), moved: false,
       lastX: event.clientX, time: event.timeStamp, speed: 0 };
-    clearTimeout(wheelTimer);
     scene.setPointerCapture(event.pointerId);
     stage.focus({ preventScroll: true });
   });
@@ -277,19 +275,6 @@
     }
   }
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => scene.addEventListener(type, release));
-
-  stage.addEventListener('wheel', event => {
-    if (event.ctrlKey || event.target.closest('.journey-detail, .journey-thumbs')) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (selected !== null) { close(); return; }
-    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
-    target += delta * unit / (radius * step);
-    clearTimeout(wheelTimer);
-    wheelTimer = setTimeout(() => { target = Math.round(target); schedule(); }, 150);
-    schedule();
-  }, { passive: false });
 
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape' && selected !== null) { event.preventDefault(); close(); return; }

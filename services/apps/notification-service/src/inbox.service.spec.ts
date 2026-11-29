@@ -8,17 +8,17 @@ describe('notification inbox ownership', () => {
   it('filters inbox and unread count by the account', async () => {
     notification.findMany.mockResolvedValue([]); notification.count.mockResolvedValue(0);
     await inbox.list('account-a'); await inbox.unreadCount('account-a');
-    expect(notification.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { recipientAccountId: 'account-a' } }));
-    expect(notification.count).toHaveBeenLastCalledWith({ where: { recipientAccountId: 'account-a', readAt: null } });
+    expect(notification.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { recipientAccountId: 'account-a', deletedAt: null } }));
+    expect(notification.count).toHaveBeenLastCalledWith({ where: { recipientAccountId: 'account-a', deletedAt: null, readAt: null } });
   });
   it('hides old appointment notices from doctors without hiding them from patients', async () => {
     notification.findMany.mockResolvedValue([]); notification.count.mockResolvedValue(0);
     await inbox.list('doctor', '1', 'DOCTOR'); await inbox.unreadCount('doctor', 'DOCTOR');
     const excluded = { eventType: { startsWith: 'appointment.' } };
-    expect(notification.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { recipientAccountId: 'doctor', NOT: excluded } }));
-    expect(notification.count).toHaveBeenLastCalledWith({ where: { recipientAccountId: 'doctor', readAt: null, NOT: excluded } });
+    expect(notification.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { recipientAccountId: 'doctor', deletedAt: null, NOT: excluded } }));
+    expect(notification.count).toHaveBeenLastCalledWith({ where: { recipientAccountId: 'doctor', deletedAt: null, readAt: null, NOT: excluded } });
     await inbox.list('patient', '1', 'PATIENT');
-    expect(notification.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { recipientAccountId: 'patient' } }));
+    expect(notification.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { recipientAccountId: 'patient', deletedAt: null } }));
   });
   it('cannot mark another account notification as read', async () => {
     notification.findFirst.mockResolvedValue(null);
@@ -29,5 +29,10 @@ describe('notification inbox ownership', () => {
     notification.updateMany.mockResolvedValue({ count: 2 });
     await expect(inbox.readAll('account-a')).resolves.toEqual({ updated: 2 });
     expect(notification.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ recipientAccountId: 'account-a', readAt: null, createdAt: { lte: expect.any(Date) } }) }));
+  });
+  it('hides only the current account visible notifications existing at the cutoff', async () => {
+    notification.updateMany.mockResolvedValue({ count: 2 });
+    await expect(inbox.deleteAll('doctor', 'DOCTOR')).resolves.toEqual({ deleted: 2 });
+    expect(notification.updateMany).toHaveBeenCalledWith({ where: { recipientAccountId: 'doctor', deletedAt: null, createdAt: { lte: expect.any(Date) }, NOT: { eventType: { startsWith: 'appointment.' } } }, data: { deletedAt: expect.any(Date) } });
   });
 });

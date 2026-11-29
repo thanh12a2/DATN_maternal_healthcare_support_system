@@ -38,17 +38,31 @@ export class ReceptionWorkService {
     });
   }
   async list(auth: AuthContext, cursor?: string) {
-    const where = { OR: [{ status: { in: active } }, { status: ReceptionCaseStatus.ADMITTED, workClaimedBy: auth.userId, admission: { is: { notificationDismissedAt: null } } }] };
-    const [rows, availableCount, completedCount] = await Promise.all([
-      this.db.receptionCase.findMany({ where, include: { admission: { select: { status: true, currentStep: true, lastErrorCode: true, queueTicketCode: true, queueRoomCode: true } } }, orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }], take: 21, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}) }),
-      this.db.receptionCase.count({ where: { status: { in: active }, workClaimedBy: null, workRunningToken: null } }),
-      this.db.receptionCase.count({ where: { status: ReceptionCaseStatus.ADMITTED, workClaimedBy: auth.userId, admission: { is: { notificationDismissedAt: null } } } }),
+    const inbox = await this.db.receptionWorkInbox.findUnique({ where: { accountId: auth.userId } });
+    const after = (cutoff: Date) => ({ OR: [{ updatedAt: { gt: cutoff } }, { admission: { is: { updatedAt: { gt: cutoff } } } }] });
+    const visible = inbox?.hiddenBefore ? { AND: [after(inbox.hiddenBefore)] } : {};
+    const where = { ...visible, OR: [{ status: { in: active } }, { status: ReceptionCaseStatus.ADMITTED, workClaimedBy: auth.userId, admission: { is: { notificationDismissedAt: null } } }] };
+    const [rows, availableCount, completedCount, unreadCount] = await Promise.all([
+      this.db.receptionCase.findMany({ where, include: { admission: { select: { status: true, currentStep: true, lastErrorCode: true, queueTicketCode: true, queueRoomCode: true, updatedAt: true } } }, orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }], take: 21, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}) }),
+      this.db.receptionCase.count({ where: { ...visible, status: { in: active }, workClaimedBy: null, workRunningToken: null } }),
+      this.db.receptionCase.count({ where: { ...visible, status: ReceptionCaseStatus.ADMITTED, workClaimedBy: auth.userId, admission: { is: { notificationDismissedAt: null } } } }),
+      this.db.receptionCase.count({ where: { ...where, ...(inbox?.readBefore ? { AND: [...(visible.AND ?? []), after(inbox.readBefore)] } : {}) } }),
     ]);
-    return { availableCount: availableCount + completedCount, nextCursor: rows.length > 20 ? rows[19].id : null, items: rows.slice(0, 20).map(row => ({
+    return { availableCount: availableCount + completedCount, unreadCount, hasHidden: Boolean(inbox?.hiddenBefore), nextCursor: rows.length > 20 ? rows[19].id : null, items: rows.slice(0, 20).map(row => ({
       id: row.id, caseCode: receptionCaseCode(row.id), patientId: row.patientId, type: row.type, appointmentId: row.appointmentId, arrivalAt: row.arrivalAt, status: row.status,
       admissionStatus: row.admission?.status ?? null, step: row.admission?.currentStep ?? null, queueTicketCode: row.admission?.queueTicketCode ?? null, queueRoomCode: row.admission?.queueRoomCode ?? null,
+      isRead: Boolean(inbox?.readBefore && row.updatedAt <= inbox.readBefore && (!row.admission || row.admission.updatedAt <= inbox.readBefore)),
       claim: row.workClaimedBy ? row.workClaimedBy === auth.userId ? 'MINE' : 'OTHER' : row.workRunningToken ? 'OTHER' : 'AVAILABLE',
     })) };
+  }
+  async updateInbox(auth: AuthContext, action: 'read' | 'hide' | 'restore') {
+    const now = new Date();
+    const data = action === 'read' ? { readBefore: now } : action === 'hide' ? { hiddenBefore: now, readBefore: now } : { hiddenBefore: null };
+    await this.db.$transaction(async tx => {
+      await tx.receptionWorkInbox.upsert({ where: { accountId: auth.userId }, create: { accountId: auth.userId, ...data }, update: data });
+      await tx.receptionWorkSignalOutbox.create({ data: { category: 'case' } });
+    });
+    return { success: true };
   }
   async dismiss(id: string, auth: AuthContext) {
     const result = await this.db.admission.updateMany({ where: { receptionCaseId: id, notificationDismissedAt: null, receptionCase: { status: ReceptionCaseStatus.ADMITTED, workClaimedBy: auth.userId } }, data: { notificationDismissedAt: new Date() } });
