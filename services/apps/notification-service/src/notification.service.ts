@@ -239,8 +239,8 @@ export class NotificationService implements OnModuleInit, OnModuleDestroy {
           }
           const templateCode = item.eventType.replace(/\./g, '_');
           await this.db.$transaction(async (tx) => {
-            for (const recipient of recipients)
-              await tx.notification.upsert({
+            for (const recipient of recipients) {
+              const notification = await tx.notification.upsert({
                 where: {
                   sourceEventId_recipientAccountId_templateCode: {
                     sourceEventId: item.eventId,
@@ -276,6 +276,30 @@ export class NotificationService implements OnModuleInit, OnModuleDestroy {
                 },
                 update: {},
               });
+              const devices = await tx.mobilePushDevice.findMany({
+                where: {
+                  recipientAccountId: recipient.accountId,
+                  active: true,
+                },
+                select: { installationId: true, bindingId: true },
+              });
+              for (const device of devices) {
+                await tx.mobilePushJob.upsert({
+                  where: {
+                    notificationId_installationId: {
+                      notificationId: notification.id,
+                      installationId: device.installationId,
+                    },
+                  },
+                  create: {
+                    notificationId: notification.id,
+                    installationId: device.installationId,
+                    bindingId: device.bindingId,
+                  },
+                  update: {},
+                });
+              }
+            }
             await tx.notificationPendingEvent.updateMany({
               where: { eventId: item.eventId, status: 'PENDING' },
               data: {

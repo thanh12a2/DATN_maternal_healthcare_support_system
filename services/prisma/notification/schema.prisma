@@ -53,10 +53,44 @@ model Notification {
   readAt             DateTime?            @map("read_at") @db.Timestamptz(6)
   createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   deliveries         DeliveryAttempt[]
+  pushJobs           MobilePushJob[]
 
   @@unique([sourceEventId, recipientAccountId, templateCode])
   @@index([recipientAccountId, createdAt])
   @@map("notifications")
+}
+
+model MobilePushDevice {
+  installationId     String   @id @map("installation_id") @db.Uuid
+  recipientAccountId String   @map("recipient_account_id") @db.Uuid
+  token              String   @unique @db.VarChar(4096)
+  platform           String   @db.VarChar(10)
+  bindingId          String   @map("binding_id") @db.Uuid
+  active             Boolean  @default(true)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  jobs               MobilePushJob[]
+
+  @@index([recipientAccountId, active])
+  @@map("mobile_push_devices")
+}
+
+model MobilePushJob {
+  id             String   @id @default(uuid()) @db.Uuid
+  notificationId String   @map("notification_id") @db.Uuid
+  installationId String   @map("installation_id") @db.Uuid
+  bindingId      String   @map("binding_id") @db.Uuid
+  status         String   @default("PENDING") @db.VarChar(20)
+  attempts       Int      @default(0)
+  nextAttemptAt  DateTime @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  lastError      String?  @map("last_error") @db.VarChar(100)
+  providerId     String?  @map("provider_id") @db.VarChar(250)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  device         MobilePushDevice @relation(fields: [installationId], references: [installationId], onDelete: Cascade)
+
+  @@unique([notificationId, installationId])
+  @@index([status, nextAttemptAt])
+  @@map("mobile_push_jobs")
 }
 
 model DeliveryAttempt {

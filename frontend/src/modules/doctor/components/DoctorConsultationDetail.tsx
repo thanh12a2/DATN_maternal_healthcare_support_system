@@ -69,6 +69,7 @@ import { DoctorClinicalResources } from './DoctorClinicalResources';
 import { DoctorClinicalFiles } from './DoctorClinicalFiles';
 import { DoctorClinicalOrders } from './DoctorClinicalOrders';
 import { DoctorClinicalServiceOrders } from './DoctorClinicalServiceOrders';
+import { DoctorPretermPrediction } from './DoctorPretermPrediction';
 
 import '../../../styles/doctor-consultation.css';
 
@@ -2272,6 +2273,11 @@ export function DoctorConsultationDetail({
                   </div>
                 </div>
               ),
+            },
+            {
+              key: 'preterm-prediction',
+              label: <span style={{ fontWeight: 700 }}><ExperimentOutlined /> Dự đoán sinh non</span>,
+              children: <DoctorPretermPrediction key={appointment.id} request={request} />,
             },
           ]}
         />

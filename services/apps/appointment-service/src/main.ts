@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { connectGrpcServer } from '@platform';
 import { AppointmentExceptionFilter } from './common/http-exception.filter';
 import { AppointmentServiceModule } from './appointment-service.module';
+
 async function bootstrap() {
   const app = await NestFactory.create(AppointmentServiceModule);
   app.useGlobalPipes(
@@ -22,4 +23,5 @@ async function bootstrap() {
   await app.startAllMicroservices();
   await app.listen(process.env.PORT ?? 5008);
 }
+
 void bootstrap();

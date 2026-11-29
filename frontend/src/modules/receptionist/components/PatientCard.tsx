@@ -1072,7 +1072,9 @@ export function PatientCard({
                               disabled={Boolean(admissionWarning)}
                               title={admissionWarning ?? undefined}
                               style={{
-                                backgroundColor: '#0B5CAD',
+                                backgroundColor: admissionWarning ? '#e2e8f0' : '#0B5CAD',
+                                borderColor: admissionWarning ? '#cbd5e1' : '#0B5CAD',
+                                color: admissionWarning ? '#475569' : '#fff',
                                 fontWeight: 600,
                                 borderRadius: 6,
                               }}
@@ -1899,14 +1901,16 @@ export function PatientCard({
                                       setPaymentRef('');
                                     }}
                                     style={{
-                                      backgroundColor: admissionWarning ? '#e5e7eb' : '#16a34a',
-                                      borderColor: admissionWarning ? '#d1d5db' : '#16a34a',
+                                      backgroundColor: admissionWarning ? '#e2e8f0' : '#16a34a',
+                                      borderColor: admissionWarning ? '#cbd5e1' : '#16a34a',
+                                      color: admissionWarning ? '#475569' : '#fff',
                                       fontWeight: 700,
                                       fontSize: 13,
                                       borderRadius: 6,
                                       padding: '0 16px',
-                                      boxShadow:
-                                        '0 2px 6px rgba(22, 163, 74, 0.3)',
+                                      boxShadow: admissionWarning
+                                        ? 'none'
+                                        : '0 2px 6px rgba(22, 163, 74, 0.3)',
                                     }}
                                   >
                                     Thu tiền & Check-in ngay (

@@ -533,12 +533,29 @@ services:
       - PROFILE_IMAGE_S3_SECRET_KEY=${PROFILE_IMAGE_S3_SECRET_KEY:-}
       - PUBLIC_API_BASE_URL=${PUBLIC_API_BASE_URL:-http://localhost:8080}
       - SERVICE_ID=doctor-service
+      - PREDICTION_WORKER_URL=http://prediction-service:5019
+      - PREDICTION_INTERNAL_TOKEN=${PREDICTION_INTERNAL_TOKEN:-}
     networks:
       app-network: null
     volumes:
       - profile-image-data:/var/lib/profile-images
     ports:
       - ${DOCTOR_SERVICE_PORT:-5005}:${DOCTOR_SERVICE_INTERNAL_PORT:-5005}
+  prediction-service:
+    build:
+      context: ./prediction-model
+      dockerfile: Dockerfile
+    environment:
+      PREDICTION_INTERNAL_TOKEN: ${PREDICTION_INTERNAL_TOKEN:-}
+    networks:
+      app-network: null
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5019/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
   document-database:
     environment:
       POSTGRES_DB: ${DOCUMENT_DB_NAME:-document}
@@ -859,6 +876,9 @@ services:
         required: true
     environment:
       NOTIFICATION_DATABASE_URL: postgresql://${NOTIFICATION_DB_USER:-notification}:${NOTIFICATION_DB_PASSWORD:-notificationpass}@notification-database:5432/${NOTIFICATION_DB_NAME:-notification}?schema=public
+      NOTIFICATION_PUSH_ENABLED: ${NOTIFICATION_PUSH_ENABLED:-false}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-}
       PRISMA_SCHEMA: prisma/notification/schema.prisma
     networks:
       app-network: null

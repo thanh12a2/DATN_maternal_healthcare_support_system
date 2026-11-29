@@ -9,6 +9,8 @@ import { ReceptionWorkStreamService } from './reception-work-stream.service';
 import { PersonalInboxRelayService } from './personal-inbox-relay.service';
 import { SmtpEmailService } from './email/smtp-email.service';
 import { EmailDeliveryService } from './email/email-delivery.service';
+import { MobilePushController } from './push/mobile-push.controller';
+import { MobilePushService } from './push/mobile-push.service';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -16,7 +18,7 @@ import { EmailDeliveryService } from './email/email-delivery.service';
     RabbitMqModule,
     DatabaseModule,
   ],
-  controllers: [NotificationController],
+  controllers: [NotificationController, MobilePushController],
   providers: [
     NotificationService,
     InboxService,
@@ -24,6 +26,7 @@ import { EmailDeliveryService } from './email/email-delivery.service';
     PersonalInboxRelayService,
     SmtpEmailService,
     EmailDeliveryService,
+    MobilePushService,
   ],
 })
 export class NotificationServiceModule {}

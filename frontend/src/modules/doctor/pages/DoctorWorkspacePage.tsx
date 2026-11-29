@@ -56,6 +56,7 @@ import { DoctorDeskTable, type DoctorDeskRow } from '../components/DoctorDeskTab
 import { DoctorConsultationDetail, type PatientDemographic } from '../components/DoctorConsultationDetail';
 import { DoctorProfileSchedule } from '../components/DoctorProfileSchedule';
 import { DoctorWorkspace } from '../components/DoctorWorkspace';
+import { DoctorPretermPrediction } from '../components/DoctorPretermPrediction';
 import { useDoctorRealtime } from '../hooks/useDoctorRealtime';
 
 import '../../../styles/doctor-desk.css';
@@ -72,8 +73,13 @@ function DoctorDesk() {
   // Xác định view từ pathname hoặc mặc định là desk
   const initialSection = pathname.split('/').filter(Boolean).at(-1) || 'desk';
   const [viewMode, setViewMode] = useState<string>(
-    ['schedule', 'profile', 'consultations'].includes(initialSection) ? initialSection : 'desk'
+    ['schedule', 'profile', 'consultations', 'prediction'].includes(initialSection) ? initialSection : 'desk'
   );
+
+  useEffect(() => {
+    const section = pathname.split('/').filter(Boolean).at(-1) || 'desk';
+    setViewMode(['schedule', 'profile', 'consultations', 'prediction'].includes(section) ? section : 'desk');
+  }, [pathname]);
 
   // States dữ liệu
   const [doctor, setDoctor] = useState<MyDoctor | null>(null);
@@ -459,6 +465,11 @@ function DoctorDesk() {
 
               <NotificationBell />
 
+              <Button icon={<MedicineBoxOutlined />} onClick={() => {
+                setViewMode('prediction');
+                navigate('/workspace/doctor/prediction');
+              }}>Dự đoán sinh non</Button>
+
               {/* UserChip với ảnh thật của bác sĩ và ẩn link trang chủ */}
               <UserChip
                 displayName={
@@ -482,6 +493,13 @@ function DoctorDesk() {
           </header>
 
           {/* ─── CONDITIONAL VIEW CONTENT ─── */}
+          {viewMode === 'prediction' && <>
+            <Button onClick={() => {
+              setViewMode('desk');
+              navigate('/workspace/doctor/overview');
+            }}>Về bàn khám</Button>
+            <DoctorPretermPrediction request={request} />
+          </>}
           {viewMode === 'desk' && (
             <>
               {/* 1. Queue Stats Strip */}

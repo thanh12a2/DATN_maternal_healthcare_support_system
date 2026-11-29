@@ -1,9 +1,9 @@
 import {
+  CameraOutlined,
   DownOutlined,
   LogoutOutlined,
   ReloadOutlined,
   UserAddOutlined,
-  CameraOutlined,
 } from '@ant-design/icons';
 import {
   Alert,
@@ -13,9 +13,9 @@ import {
   ConfigProvider,
   DatePicker,
   Dropdown,
+  Modal,
   Select,
   Skeleton,
-  Modal,
 } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import dayjs from 'dayjs';

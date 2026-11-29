@@ -58,6 +58,7 @@ import {
 
 const ROLE_OPTIONS: Array<{ label: string; value: UserRole; color: string }> = [
   { label: 'Quản trị viên (ADMIN)', value: 'ADMIN', color: 'purple' },
+  { label: 'Quản lý phòng khám (CLINIC_MANAGER)', value: 'CLINIC_MANAGER', color: 'geekblue' },
   { label: 'Bác sĩ (DOCTOR)', value: 'DOCTOR', color: 'blue' },
   { label: 'Lễ tân (RECEPTIONIST)', value: 'RECEPTIONIST', color: 'cyan' },
   { label: 'Điều dưỡng (NURSE)', value: 'NURSE', color: 'orange' },
@@ -604,7 +605,7 @@ export function AdminUsersPage() {
               setSelectedRole(val);
               setPage(1);
             }}
-            style={{ width: 180 }}
+            style={{ width: 240 }}
             options={[
               { label: 'Tất cả vai trò', value: '' },
               ...ROLE_OPTIONS.map((r) => ({ label: r.label, value: r.value })),

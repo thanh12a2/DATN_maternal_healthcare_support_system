@@ -1,7 +1,7 @@
 import type { Requester } from './catalog';
 
 export type UserRole =
-  'ADMIN' | 'DOCTOR' | 'RECEPTIONIST' | 'NURSE' | 'PATIENT';
+  'ADMIN' | 'CLINIC_MANAGER' | 'DOCTOR' | 'RECEPTIONIST' | 'NURSE' | 'PATIENT';
 export type UserStatus =
   'ACTIVE' | 'LOCKED' | 'DISABLED' | 'PENDING_VERIFICATION';
 

@@ -1,7 +1,7 @@
-import { ClinicManagerWorkspace } from '../components/ClinicManagerWorkspace';
+import { ClinicManagerScheduleWorkspace } from '../components/ClinicManagerScheduleWorkspace';
 
 export function ClinicManagerWorkspacePage() {
-  return <ClinicManagerWorkspace />;
+  return <ClinicManagerScheduleWorkspace />;
 }
 
-export { ClinicManagerWorkspace };
+export { ClinicManagerScheduleWorkspace };

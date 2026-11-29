@@ -40,6 +40,44 @@ paths:
       summary: Get the authenticated doctor's own profile
       description: Resolves the authenticated account to its doctor profile, including inactive profiles. Requires the DOCTOR role.
       responses: { '200': { $ref: '#/components/responses/DataResponse' }, '403': { $ref: '#/components/responses/ErrorResponse' }, '404': { $ref: '#/components/responses/ErrorResponse' } }
+  /doctors/me/preterm-prediction/model:
+    get:
+      summary: Get MAII-v1 model metadata and the 32 encoded input features
+      description: Requires DOCTOR. Scores are uncalibrated classification outputs, not absolute probabilities.
+      responses:
+        '200':
+          description: Model metadata
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/PredictionModel' } } }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '503': { $ref: '#/components/responses/ErrorResponse' }
+  /doctors/me/preterm-prediction/predict:
+    post:
+      summary: Calculate a preterm-birth model score using the supplied checkpoint
+      description: Requires DOCTOR. Inputs use the processed NAT2024 training codes. Unknown values must be explicit null; at least one feature must be known. No patient identifiers are accepted or persisted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PretermPredictionInput' }
+      responses:
+        '200':
+          description: Uncalibrated model score and validation-threshold classification
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/PretermPredictionResult' } } }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '409': { $ref: '#/components/responses/ErrorResponse' }
+        '422': { $ref: '#/components/responses/ErrorResponse' }
+        '503': { $ref: '#/components/responses/ErrorResponse' }
   /doctors/{doctorId}:
     parameters: [{ $ref: '#/components/parameters/DoctorId' }]
     get:
@@ -134,6 +172,212 @@ components:
     DataResponse: { description: Data response, content: { application/json: { schema: { type: object, properties: { data: {} } } } } }
     ErrorResponse: { description: Error response, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
   schemas:
+    NullablePredictionValue:
+      type: number
+      nullable: true
+      minimum: -1000000
+      maximum: 1000000
+      description: Finite number using the processed training code, or null for missing data. Numeric strings and booleans are rejected.
+    PretermPredictionInput:
+      type: object
+      additionalProperties: false
+      required: [modelSha256, features]
+      properties:
+        modelSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+        features:
+          type: object
+          additionalProperties: false
+          required: [x_previs, no_risks, rf_ppterm, rf_ghype, rf_phype, x_precare, mracehisp, precare_1st_tri, x_cig_3, illb_r, feduc, rf_pdiab, dmar, meduc, cig_1, pay_rec, fagecomb, x_precare5, rf_inftr, mager9, rf_cesarn, mar_p, father_age_missing, priorlive, fhisp_r, frace6, mhisp_r, mrace6, mager, mbrace, mrace15, mbstate_rec]
+          properties:
+            x_previs: { $ref: '#/components/schemas/NullablePredictionValue' }
+            no_risks: { $ref: '#/components/schemas/NullableBinaryPredictionValue' }
+            rf_ppterm: { $ref: '#/components/schemas/NullableBinaryPredictionValue' }
+            rf_ghype: { $ref: '#/components/schemas/NullableBinaryPredictionValue' }
+            rf_phype: { $ref: '#/components/schemas/NullableBinaryPredictionValue' }
+            x_precare: { $ref: '#/components/schemas/NullablePredictionValue' }
+            mracehisp: { $ref: '#/components/schemas/NullablePredictionValue' }
+            precare_1st_tri: { $ref: '#/components/schemas/NullableBinaryPredictionValue' }
+            x_cig_3: { $ref: '#/components/schemas/NullablePredictionValue' }
+            illb_r: { $ref: '#/components/schemas/NullablePredictionValue' }
+            feduc: { $ref: '#/components/schemas/NullablePredictionValue' }
+            rf_pdiab: { $ref: '#/components/schemas/NullableBinaryPredictionValue' }
+            dmar: { $ref: '#/components/schemas/NullablePredictionValue' }
+            meduc: { $ref: '#/components/schemas/NullablePredictionValue' }
+            cig_1: { $ref: '#/components/schemas/NullablePredictionValue' }
+            pay_rec: { $ref: '#/components/schemas/NullablePredictionValue' }
+            fagecomb: { $ref: '#/components/schemas/NullablePredictionValue' }
+            x_precare5: { $ref: '#/components/schemas/NullablePredictionValue' }
+            rf_inftr: { $ref: '#/components/schemas/NullableBinaryPredictionValue' }
+            mager9: { $ref: '#/components/schemas/NullablePredictionValue' }
+            rf_cesarn: { $ref: '#/components/schemas/NullablePredictionValue' }
+            mar_p: { $ref: '#/components/schemas/NullablePredictionValue' }
+            father_age_missing: { $ref: '#/components/schemas/NullableBinaryPredictionValue' }
+            priorlive: { $ref: '#/components/schemas/NullablePredictionValue' }
+            fhisp_r: { $ref: '#/components/schemas/NullablePredictionValue' }
+            frace6: { $ref: '#/components/schemas/NullablePredictionValue' }
+            mhisp_r: { $ref: '#/components/schemas/NullablePredictionValue' }
+            mrace6: { $ref: '#/components/schemas/NullablePredictionValue' }
+            mager: { $ref: '#/components/schemas/NullablePredictionValue' }
+            mbrace: { $ref: '#/components/schemas/NullablePredictionValue' }
+            mrace15: { $ref: '#/components/schemas/NullablePredictionValue' }
+            mbstate_rec: { $ref: '#/components/schemas/NullablePredictionValue' }
+    NullableBinaryPredictionValue:
+      type: number
+      nullable: true
+      enum: [0, 1, null]
+      description: Verified yes/no training code; 0 is no, 1 is yes, null is unknown.
+    PredictionModel:
+      type: object
+      required: [modelId, modelSha256, status, ready, threshold, scoreMeaning, features, note]
+      properties:
+        modelId: { type: string }
+        modelSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+        status: { type: string, enum: [ready, not_loaded] }
+        ready: { type: boolean }
+        reason: { type: string, nullable: true }
+        threshold: { type: number, minimum: 0, maximum: 1 }
+        scoreMeaning: { type: string, enum: [uncalibrated_model_score] }
+        note: { type: string }
+        features:
+          type: array
+          minItems: 32
+          maxItems: 32
+          items:
+            type: object
+            required: [key, label, group, valueType, encoding, nullable]
+            properties:
+              key: { type: string }
+              label: { type: string }
+              group: { type: string }
+              valueType: { type: string, enum: [binary, number] }
+              encoding: { type: string, enum: [training_numeric_code] }
+              nullable: { type: boolean }
+              guide: { $ref: '#/components/schemas/PredictionFeatureGuide' }
+    PredictionFeatureGuide:
+      type: object
+      nullable: true
+      required: [question, instruction, inputKind]
+      description: Interview and presentation guidance. Native NVSS categories are named choices; unverified transformed codes remain manual. Numeric UI bounds describe ordinary values, with sentinel choices listed separately.
+      properties:
+        question: { type: string }
+        instruction: { type: string }
+        inputKind: { type: string, enum: [number, select, code] }
+        unit: { type: string }
+        minimum: { type: number }
+        maximum: { type: number }
+        options: { type: array, items: { $ref: '#/components/schemas/PredictionInputOption' } }
+        specialValues: { type: array, items: { $ref: '#/components/schemas/PredictionInputOption' } }
+        sourceUrl: { type: string, format: uri }
+    PredictionInputOption:
+      type: object
+      required: [value, label]
+      properties:
+        value: { type: number }
+        label: { type: string }
+    PretermPredictionResult:
+      type: object
+      required: [predictionId, modelId, modelSha256, score, threshold, classification, scoreMeaning, unknownFeatures, createdAt, note, report]
+      properties:
+        predictionId: { type: string, format: uuid }
+        modelId: { type: string }
+        modelSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+        score: { type: number, minimum: 0, maximum: 1, description: Uncalibrated sigmoid score; not a risk percentage. }
+        threshold: { type: number, minimum: 0, maximum: 1 }
+        classification: { type: string, enum: [ABOVE_THRESHOLD, BELOW_THRESHOLD] }
+        scoreMeaning: { type: string, enum: [uncalibrated_model_score] }
+        unknownFeatures: { type: array, items: { type: string } }
+        createdAt: { type: string, format: date-time }
+        note: { type: string }
+        report: { $ref: '#/components/schemas/PredictionReport' }
+    PredictionReport:
+      type: object
+      description: Deterministic explanation from the same checkpoint. Includes input values; do not log or persist responses implicitly. Statistical comparisons are not clinical reference ranges. Ablation changes missingness and is neither additive SHAP nor causal evidence.
+      required: [version, referencePopulation, referenceMethod, meanAvailable, explanationMethod, explanationSourceUrl, limitations, summary, fields, groupEffects, qualityFindings, clinicalObservations]
+      properties:
+        version: { type: string, enum: ['1.0'] }
+        referencePopulation: { type: string }
+        referenceMethod: { type: string }
+        meanAvailable: { type: boolean, enum: [false] }
+        explanationMethod: { type: string }
+        explanationSourceUrl: { type: string, format: uri }
+        limitations: { type: array, items: { type: string } }
+        summary:
+          type: object
+          required: [knownCount, totalCount, outlierCount, aboveMedianCount, qualityIssueCount]
+          properties:
+            knownCount: { type: integer, minimum: 0 }
+            totalCount: { type: integer, enum: [32] }
+            outlierCount: { type: integer, minimum: 0 }
+            aboveMedianCount: { type: integer, minimum: 0 }
+            qualityIssueCount: { type: integer, minimum: 0 }
+        fields:
+          type: array
+          minItems: 32
+          maxItems: 32
+          items:
+            type: object
+            required: [key, label, value, displayValue, status, reference, comparisonNote, reviewHint, effect]
+            properties:
+              key: { type: string }
+              label: { type: string }
+              value: { type: number, nullable: true }
+              displayValue: { type: string }
+              status: { type: string, enum: [missing, not_comparable, needs_verification, outlier, above_median, below_median, at_median] }
+              reference:
+                type: object
+                nullable: true
+                required: [median, iqr, mean]
+                properties:
+                  median: { type: number }
+                  iqr: { type: number, exclusiveMinimum: true, minimum: 0 }
+                  mean: { type: number, nullable: true, enum: [null] }
+                  difference: { type: number }
+                  scaledDistance: { type: number }
+              comparisonNote: { type: string }
+              reviewHint: { type: string, nullable: true }
+              effect: { $ref: '#/components/schemas/NullablePredictionEffect' }
+        groupEffects: { type: array, items: { $ref: '#/components/schemas/PredictionEffect' } }
+        qualityFindings:
+          type: array
+          items:
+            type: object
+            required: [code, featureKeys, message]
+            properties:
+              code: { type: string }
+              featureKeys: { type: array, items: { type: string } }
+              message: { type: string }
+        clinicalObservations:
+          type: array
+          items:
+            type: object
+            required: [featureKeys, observation, review, sourceTitle, sourceUrl]
+            properties:
+              featureKeys: { type: array, items: { type: string } }
+              observation: { type: string }
+              review: { type: string }
+              sourceTitle: { type: string }
+              sourceUrl: { type: string, format: uri }
+    NullablePredictionEffect:
+      type: object
+      nullable: true
+      required: [key, label, featureKeys, scoreWhenHidden, delta, direction]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        featureKeys: { type: array, items: { type: string } }
+        scoreWhenHidden: { type: number, minimum: 0, maximum: 1 }
+        delta: { type: number, minimum: -1, maximum: 1 }
+        direction: { type: string, enum: [increase, decrease, negligible] }
+    PredictionEffect:
+      type: object
+      required: [key, label, featureKeys, scoreWhenHidden, delta, direction]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        featureKeys: { type: array, items: { type: string } }
+        scoreWhenHidden: { type: number, minimum: 0, maximum: 1 }
+        delta: { type: number, minimum: -1, maximum: 1 }
+        direction: { type: string, enum: [increase, decrease, negligible] }
     HealthResponse: { type: object, required: [status], properties: { status: { type: string, enum: [ok] } } }
     CreateDoctorRequest: { type: object, required: [accountId, licenseNumber, profile], properties: { accountId: { type: string, format: uuid }, licenseNumber: { type: string, minLength: 3, maxLength: 50 }, profile: { $ref: '#/components/schemas/Profile' } } }
     Profile: { type: object, required: [fullName], properties: { fullName: { type: string, minLength: 2, maxLength: 150 }, professionalTitle: { type: string, maxLength: 100 }, biography: { type: string, maxLength: 2000 }, practiceStartYear: { type: integer, minimum: 1950 }, languages: { type: array, maxItems: 10, items: { type: string } }, photoUrl: { type: string, format: uri } } }

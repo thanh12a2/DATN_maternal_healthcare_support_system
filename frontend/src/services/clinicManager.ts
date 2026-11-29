@@ -121,15 +121,69 @@ export async function listManagerAppointments(
   );
 }
 
+export async function listManagerAppointmentsOverlappingShift(
+  request: Requester,
+  doctorId: string,
+  startAt: string,
+  endAt: string,
+): Promise<ManagerAppointment[]> {
+  const rows: ManagerAppointment[] = [];
+  const seen = new Set<string>();
+  let cursor: string | null = null;
+  const from = new Date(new Date(startAt).getTime() - 31 * 86400000).toISOString();
+  for (let page = 0; page < 20; page++) {
+    const query = new URLSearchParams({ doctorId, from, to: endAt, limit: '100' });
+    if (cursor) query.set('cursor', cursor);
+    const result = await request<{ items?: ManagerAppointment[]; nextPageToken?: string | null }>(
+      `/api/appointment/appointments?${query}`,
+    );
+    rows.push(...(result.items ?? []));
+    if (!result.nextPageToken) break;
+    if (seen.has(result.nextPageToken)) throw new Error('Danh sách lịch hẹn bị lặp trang.');
+    seen.add(result.nextPageToken);
+    cursor = result.nextPageToken;
+    if (page === 19) throw new Error('Có quá nhiều lịch hẹn trong ca để hiển thị đầy đủ.');
+  }
+  const fromTime = new Date(startAt).getTime();
+  const toTime = new Date(endAt).getTime();
+  return rows.filter(item =>
+    ['BOOKED', 'REASSIGNMENT_REQUIRED', 'CHECKED_IN', 'IN_CLINICAL_CARE'].includes(item.status ?? '') &&
+    item.startAt && item.endAt &&
+    new Date(item.startAt).getTime() < toTime && new Date(item.endAt).getTime() > fromTime,
+  );
+}
+
 export async function listManagedDoctorSchedules(
   request: Requester,
   doctorId: string,
 ): Promise<ManagedDoctorSchedule[]> {
   return items<ManagedDoctorSchedule>(
     await request<unknown>(
-      `/api/doctors/${encodeURIComponent(doctorId)}/schedules?limit=50`,
+      `/api/doctors/${encodeURIComponent(doctorId)}/schedules?limit=100`,
     ),
   );
+}
+
+export interface ManagedDoctorInterval {
+  startAt: string;
+  endAt: string;
+  source: 'RECURRING_SCHEDULE' | 'EXTRA_AVAILABLE';
+  roomCode?: string | null;
+  roomName?: string | null;
+  slotDurationMinutes?: number;
+}
+
+export async function getManagedDoctorAvailability(
+  request: Requester,
+  doctorId: string,
+  from: string,
+  to: string,
+): Promise<ManagedDoctorInterval[]> {
+  const query = new URLSearchParams({ from, to });
+  const response = data<{ intervals?: ManagedDoctorInterval[] }>(
+    await request(`/api/doctors/${encodeURIComponent(doctorId)}/availability?${query}`),
+  );
+  return Array.isArray(response.intervals) ? response.intervals : [];
 }
 
 export async function listClinicRooms(request: Requester) {
