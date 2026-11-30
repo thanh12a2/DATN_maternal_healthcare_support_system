@@ -57,7 +57,6 @@ import {
   type PatientProfile,
 } from '../../../services/patient';
 import '../../../styles/patient-booking.css';
-import { resolveBookingPrefill, validBookingId } from '../../../services/bookingHandoff';
 import { ApiError } from '../../../services/api';
 
 function getServicePrice(svc?: CatalogService | null): number {
@@ -172,8 +171,6 @@ export function PatientBookingPage() {
   // 2. State chính cho luồng 3 bước (Bước 4 là màn hình thành công)
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
   const [loadingInitial, setLoadingInitial] = useState(true);
-  const prefillApplied = useRef(false);
-  const [prefillNotice, setPrefillNotice] = useState('');
 
   // Danh mục chuyên khoa, dịch vụ, bác sĩ
   const [specialties, setSpecialties] = useState<Specialty[]>([]);
@@ -182,11 +179,11 @@ export function PatientBookingPage() {
 
   // Lựa chọn ở Bước 1
   const [selectedSpecialtyId, setSelectedSpecialtyId] = useState<string>(
-    'all',
+    querySpecialtyId || 'all',
   );
   const [serviceSearch, setServiceSearch] = useState('');
   const [selectedServiceId, setSelectedServiceId] =
-    useState<string>('');
+    useState<string>(queryServiceId);
   const [servicePage, setServicePage] = useState<number>(1);
   const SERVICES_PER_PAGE = 6;
   const [isSpecialtyDropdownOpen, setIsSpecialtyDropdownOpen] = useState(false);
@@ -210,10 +207,10 @@ export function PatientBookingPage() {
 
   // Lựa chọn ở Bước 2
   const [doctorMode, setDoctorMode] = useState<SelectionMode>(
-    'RANK',
+    queryDoctorId ? 'DOCTOR' : 'RANK',
   );
   const [selectedDoctorId, setSelectedDoctorId] =
-    useState<string>('');
+    useState<string>(queryDoctorId);
   const [holdSecondsRemaining, setHoldSecondsRemaining] = useState<
     number | null
   >(null);
@@ -395,7 +392,7 @@ export function PatientBookingPage() {
       listCatalogServices(auth.request).catch(() => []),
       listSpecialties(auth.request).catch(() => []),
       listDoctors(auth.request).catch(() => []),
-      validBookingId(queryServiceId) ? getCatalogService(auth.request, queryServiceId).catch(() => null) : Promise.resolve(null),
+      queryServiceId ? getCatalogService(auth.request, queryServiceId).catch(() => null) : Promise.resolve(null),
     ]).then(([svcList, specList, docList, exactService]) => {
       if (!active) return;
       // Chỉ lấy dịch vụ ACTIVE và bookingEnabled
@@ -415,14 +412,8 @@ export function PatientBookingPage() {
       setDoctors((docList || []).filter((d: any) => d.status === 'ACTIVE'));
       setLoadingInitial(false);
 
-      if (!prefillApplied.current) {
-        const prefill = resolveBookingPrefill(urlParams, activeSvcs, specList, docList);
-        setSelectedServiceId(prefill.serviceId);
-        setSelectedSpecialtyId(prefill.specialtyId);
-        setSelectedDoctorId(prefill.doctorId);
-        setDoctorMode(prefill.selectionMode);
-        setPrefillNotice(prefill.notice);
-        prefillApplied.current = true;
+      if (queryServiceId && activeSvcs.some(service => service.id === queryServiceId)) {
+        setSelectedServiceId(queryServiceId);
       }
     });
 
@@ -490,7 +481,7 @@ export function PatientBookingPage() {
   useEffect(() => {
     if (!loadingInitial && selectedService && doctorMode === 'DOCTOR' && selectedDoctorId && !selectedDoctor) {
       setSelectedDoctorId(''); setSelectedSlot(null);
-      setPrefillNotice('Bác sĩ không còn phù hợp với dịch vụ đang chọn. Vui lòng chọn lại bác sĩ.');
+      setSubmitError('B\u00e1c s\u0129 kh\u00f4ng c\u00f2n ph\u00f9 h\u1ee3p v\u1edbi d\u1ecbch v\u1ee5 đang ch\u1ecdn. H\u00e3y ch\u1ecdn l\u1ea1i b\u00e1c s\u0129.');
     }
   }, [loadingInitial, selectedService, doctorMode, selectedDoctorId, selectedDoctor]);
 
@@ -1008,7 +999,6 @@ export function PatientBookingPage() {
           )}
 
           {/* THÔNG BÁO LỖI NẾU CÓ */}
-          {prefillNotice && <div className="pb-prefill-notice" role="status">{prefillNotice}</div>}
           {submitError && (
             <div
               style={{
