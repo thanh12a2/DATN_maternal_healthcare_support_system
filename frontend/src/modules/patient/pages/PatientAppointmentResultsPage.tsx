@@ -28,6 +28,7 @@ import { getAppointment, type Appointment } from '../../../services/appointment'
 import { listDoctors, listSpecialties } from '../../../services/doctor';
 import { getEncounter, listPrescriptions, listTreatmentPlans } from '../../../services/clinical';
 import { getEncounterReport } from '../../../services/clinicalReport';
+import { PatientEncounterPretermReport } from '../components/PatientEncounterPretermReport';
 import '../../../styles/patient-appointment-results.css';
 
 type ClinicalFile = {
@@ -260,6 +261,7 @@ export function PatientAppointmentResultsPage({ appointmentId }: { appointmentId
 
           <div className="par-layout">
             <div className="par-main-column">
+              {encounterId && <PatientEncounterPretermReport request={auth.request} encounterId={encounterId} />}
               <section className="par-card par-section par-patient-inline">
                 <div className="par-section-title"><div className="par-section-icon par-blue"><UserRound size={21} /></div><div><h2>Thông tin hành chính bệnh nhân</h2><p>Thông tin được đối chiếu theo hồ sơ bệnh nhân tại thời điểm khám.</p></div></div>
                 <div className="par-info-grid"><div className="par-info-item"><span>Họ và tên</span><strong>{profile?.fullName || appointment.patientName || 'Bệnh nhân'}</strong></div><div className="par-info-item"><span>Số điện thoại</span><strong>{value(profile?.phoneNumber)}</strong></div><div className="par-info-item"><span>Ngày sinh</span><strong>{formatDate(profile?.dateOfBirth)}</strong></div><div className="par-info-item"><span>Mã lịch hẹn</span><strong className="par-code">{appointment.appointmentCode || appointment.id}</strong></div><div className="par-info-item par-wide"><span>Địa chỉ</span><strong>{value(profile?.address)}</strong></div></div>

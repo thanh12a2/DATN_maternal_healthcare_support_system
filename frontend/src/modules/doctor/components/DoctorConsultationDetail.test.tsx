@@ -54,6 +54,33 @@ async function complete() {
   fireEvent.click(await screen.findByRole('button', { name: 'Hoàn tất' }));
 }
 
+it('shows the preterm tab only for a service that enables it', async () => {
+  const request = vi.fn().mockImplementation(async (path: string) => path === `${base}/preterm-assessment`
+    ? { data: { enabled: true, assessment: null, encounterVersion: 3 } }
+    : path === base ? response() : { data: [] });
+  show(request);
+  expect(await screen.findByRole('tab', { name: /Dự đoán sinh non/ })).toBeInTheDocument();
+});
+
+it('hides the preterm tab for a service without the option', async () => {
+  const request = vi.fn().mockImplementation(async (path: string) => path === `${base}/preterm-assessment`
+    ? { data: { enabled: false, assessment: null, encounterVersion: 3 } }
+    : path === base ? response() : { data: [] });
+  show(request);
+  await waitFor(() => expect(request).toHaveBeenCalledWith(`${base}/preterm-assessment`));
+  expect(screen.queryByRole('tab', { name: /Dự đoán sinh non/ })).toBeNull();
+});
+
+it('keeps historical reports accessible when the service option is later disabled', async () => {
+  const request = vi.fn().mockImplementation(async (path: string) => path === `${base}/preterm-assessment`
+    ? { data: { enabled: false, encounterVersion: 3, assessment: { id: 'saved', createdAt: '2026-11-29T04:00:00Z', inputValues: {}, prediction: { score: 0.7 } } } }
+    : path === base ? response('FINALIZED') : { data: [] });
+  show(request, 'FINALIZED');
+  fireEvent.click(await screen.findByRole('tab', { name: /Dự đoán sinh non/ }));
+  expect(await screen.findByText('Điểm mô hình: 0.7000')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Cập nhật đánh giá' })).toBeNull();
+});
+
 it('keeps completion available in review and generates the report only after finalizing', async () => {
   const request = vi.fn().mockImplementation(async (path: string) => {
     if (path === `${base}/finalize`) return response('FINALIZED', 4);
@@ -126,12 +153,17 @@ it('serializes autosaves and uses the refreshed version for the next clinical wr
 });
 
 it('blocks further editing until a saved encounter can be refreshed', async () => {
-  const request = vi
-    .fn()
-    .mockResolvedValueOnce(response())
-    .mockResolvedValueOnce({ data: { id: 'item', version: 4 } })
-    .mockRejectedValueOnce(new Error('unavailable'))
-    .mockResolvedValueOnce(response('IN_PROGRESS', 4));
+  let reads = 0;
+  const request = vi.fn().mockImplementation(async (path: string, options?: RequestInit) => {
+    if (path === `${base}/preterm-assessment`) return { data: { enabled: false, assessment: null, encounterVersion: 3 } };
+    if (options?.method === 'POST') return { data: { id: 'item', version: 4 } };
+    if (path === base) {
+      reads++;
+      if (reads === 2) throw new Error('unavailable');
+      return response('IN_PROGRESS', reads === 1 ? 3 : 4);
+    }
+    return { data: [] };
+  });
   show(request);
   fireEvent.change(screen.getByPlaceholderText('120/80'), {
     target: { value: '120/80' },

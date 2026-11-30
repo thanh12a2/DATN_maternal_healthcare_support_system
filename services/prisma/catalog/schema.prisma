@@ -57,6 +57,7 @@ model MedicalService {
   thumbnailUrl              String?                   @map("thumbnail_url") @db.VarChar(2048)
   durationMinutes           Int?                      @map("duration_minutes")
   bookingEnabled            Boolean                   @default(true) @map("booking_enabled")
+  pretermPredictionEnabled  Boolean                   @default(false) @map("preterm_prediction_enabled")
   doctorRankSelectionPolicy DoctorRankSelectionPolicy @default(NOT_REQUIRED) @map("doctor_rank_selection_policy")
   content                   Json?                     @map("content") @db.JsonB
   status                    CatalogStatus             @default(DRAFT)

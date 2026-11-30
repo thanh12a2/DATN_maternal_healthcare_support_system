@@ -250,6 +250,7 @@ export class CatalogService {
             thumbnailUrl: dto.thumbnailUrl,
             durationMinutes: dto.durationMinutes,
             bookingEnabled: dto.bookingEnabled ?? true,
+            pretermPredictionEnabled: dto.pretermPredictionEnabled ?? false,
             doctorRankSelectionPolicy:
               dto.doctorRankSelectionPolicy ?? 'NOT_REQUIRED',
             ...(dto.content !== undefined ? { content: dto.content } : {}),
@@ -306,6 +307,9 @@ export class CatalogService {
               : {}),
             ...(dto.bookingEnabled !== undefined
               ? { bookingEnabled: dto.bookingEnabled }
+              : {}),
+            ...(dto.pretermPredictionEnabled !== undefined
+              ? { pretermPredictionEnabled: dto.pretermPredictionEnabled }
               : {}),
             ...(dto.doctorRankSelectionPolicy
               ? { doctorRankSelectionPolicy: dto.doctorRankSelectionPolicy }
@@ -809,6 +813,7 @@ export class CatalogService {
       thumbnailUrl: service.thumbnailUrl,
       durationMinutes: service.durationMinutes,
       bookingEnabled: service.bookingEnabled,
+      pretermPredictionEnabled: Boolean(service.pretermPredictionEnabled),
       doctorRankSelectionPolicy: service.doctorRankSelectionPolicy,
       status: service.status,
       content,
@@ -962,6 +967,12 @@ export class CatalogService {
     };
   }
 
+  async serviceCapabilities(serviceId: string) {
+    const service = await this.db.medicalService.findUnique({ where: { id: serviceId } });
+    if (!service) throw new DomainException('SERVICE_NOT_FOUND', 'Service not found', 404);
+    return { serviceId: service.id, pretermPredictionEnabled: service.pretermPredictionEnabled, serviceVersion: String(service.version) };
+  }
+
   private presentSnapshotService(service: MedicalService) {
     return {
       id: service.id,
@@ -970,6 +981,7 @@ export class CatalogService {
       kind: service.kind,
       specialtyId: service.specialtyId,
       bookingEnabled: service.bookingEnabled,
+      pretermPredictionEnabled: Boolean(service.pretermPredictionEnabled),
       durationMinutes: service.durationMinutes,
       doctorRankSelectionPolicy: service.doctorRankSelectionPolicy,
       version: service.version,

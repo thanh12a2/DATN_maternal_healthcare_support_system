@@ -9,7 +9,8 @@
   inset: 0;
   width: 100vw;
   height: 100dvh;
-  overflow: hidden; /* Cố định riêng trang Đăng nhập / Đăng ký, không ảnh hưởng trang chủ */
+  overflow-x: hidden;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -341,7 +342,7 @@
   animation: drift-ring 8s -4s ease-in-out infinite alternate;
 }
 
-/* 1. Modal: Luôn luôn nằm CHÍNH GIỮA theo cả chiều dọc và chiều ngang */
+/* Center the form when it fits, and let the page scroll when content grows. */
 .auth-page .form-panel {
   position: relative;
   z-index: 12;
@@ -349,9 +350,14 @@
   flex-direction: column;
   align-items: center;
   justify-content: center; /* Luôn chính giữa hoàn hảo */
-  width: 100vw;
-  height: 100dvh;
-  padding: 0 20px;
+  width: 100%;
+  min-width: 0;
+  /* Decorative halos must not create a hidden horizontal scroll position on focus. */
+  overflow-x: clip;
+  min-height: 100dvh;
+  height: auto;
+  flex: 1 0 auto;
+  padding: 110px 20px 48px;
   background: transparent;
   pointer-events: none;
   box-sizing: border-box;
@@ -397,13 +403,13 @@
   width: 100%;
 }
 
-/* 2. Modal Card: Rộng 640px (Login) / 820px (Register), cao cố định 510px cân đối giữa 2 màn hình */
+/* Keep the initial size while allowing validation and server errors to add space. */
 .auth-page .auth-card {
   position: relative;
   width: min(100%, 640px);
-  height: 510px; /* Chiều cao cố định đồng nhất để modal không bao giờ bị di lên di xuống */
+  height: auto;
   min-height: 510px;
-  max-height: 510px;
+  max-height: none;
   padding: 38px clamp(36px, 3.6vw, 48px) 32px;
   border: 1px solid color-mix(in oklch, var(--surface) 70%, var(--border));
   border-radius: 42px 42px 18px 42px;
@@ -434,15 +440,10 @@
   border-radius: 42px 18px 42px 42px;
 }
 .auth-page .auth-card[data-mode='forgot'] {
-  height: 420px;
   min-height: 420px;
-  max-height: 420px;
 }
 .auth-page .auth-card[data-mode='reset'] {
-  height: 540px;
   min-height: 540px;
-  max-height: 540px;
-  overflow-y: auto;
 }
 .auth-page .recovery-view { justify-content: center; gap: 20px; }
 .auth-page .recovery-view .auth-header { margin-bottom: 0; }
@@ -452,7 +453,8 @@
 /* Hiệu ứng chuyển form mượt mà */
 .auth-page .form-view {
   width: 100%;
-  height: 100%;
+  height: auto;
+  flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -770,19 +772,18 @@
   color: color-mix(in oklch, var(--success) 76%, var(--fg));
 }
 
-/* Footer ngoài card: Nằm cố định ngay dưới modal (top: calc(100% + 14px)), không đẩy modal lệch khỏi tâm */
+/* Keep security and support information in normal flow, below the complete card. */
 .auth-page .auth-external-footer {
-  position: absolute;
-  top: calc(100% + 14px);
-  left: 0;
-  right: 0;
+  position: static;
+  width: min(100%, 640px);
+  margin-top: 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
   text-align: center;
   pointer-events: auto;
-  white-space: nowrap;
+  white-space: normal;
 }
 .auth-page .security-badge-external {
   display: flex;
@@ -923,7 +924,6 @@
   .auth-page .auth-card[data-mode='register'],
   .auth-page .auth-card[data-mode='forgot'],
   .auth-page .auth-card[data-mode='reset'] {
-    width: 100%;
     height: auto;
     min-height: auto;
     max-height: none;

@@ -833,6 +833,8 @@ services:
       RABBITMQ_DOMAIN_EXCHANGE: maternal.domain.v1
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-maternal}:${RABBITMQ_PASSWORD:-maternalpass}@rabbitmq:5672
       SERVICE_ID: medical-record-service
+      PREDICTION_WORKER_URL: http://prediction-service:5019
+      PREDICTION_INTERNAL_TOKEN: ${PREDICTION_INTERNAL_TOKEN:-}
     networks:
       app-network: null
     ports:

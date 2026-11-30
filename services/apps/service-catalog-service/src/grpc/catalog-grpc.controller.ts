@@ -22,6 +22,11 @@ import { DomainException } from '../common/domain.exception';
 export class CatalogGrpcController {
   constructor(private readonly catalog: CatalogService) {}
 
+  @GrpcMethod('CatalogInternalService', 'GetServiceCapabilities')
+  getServiceCapabilities(request: { serviceId: string }) {
+    return this.catalog.serviceCapabilities(request.serviceId);
+  }
+
   @GrpcMethod('CatalogInternalService', 'ResolveBookingOffering')
   async resolveBookingOffering(request: {
     serviceId: string;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Avatar, Button, Modal } from 'antd';
 import { ArrowLeft, ArrowRight, CalendarDays, CalendarX2, ClipboardCheck, Clock3, RefreshCw, Search, UsersRound } from 'lucide-react';
 import { useAuthSession } from '../../../app/AuthSessionProvider';
 import { navigate, usePathname } from '../../../app/navigation';
@@ -99,6 +100,7 @@ export function ClinicManagerScheduleWorkspace() {
   const [approvedLeaves, setApprovedLeaves] = useState<DoctorLeaveRequest[]>([]);
   const [rosterBusy, setRosterBusy] = useState(true);
   const [rosterError, setRosterError] = useState('');
+  const [showWithoutShifts, setShowWithoutShifts] = useState(false);
   const [query, setQuery] = useState('');
   const [specialty, setSpecialty] = useState('');
   const [rosterDay, setRosterDay] = useState(localToday);
@@ -209,7 +211,8 @@ export function ClinicManagerScheduleWorkspace() {
   }).sort((a, b) => Number(b.status === 'ACTIVE') - Number(a.status === 'ACTIVE')), [doctors, editorQuery]);
   const activeDoctors = doctors.filter(doctor => doctor.status === 'ACTIVE').length;
   const shiftCount = doctors.filter(doctor => doctor.status === 'ACTIVE').reduce((count, doctor) => count + (availability[doctor.id]?.intervals.length ?? 0), 0);
-  const withoutShifts = doctors.filter(doctor => doctor.status === 'ACTIVE' && availability[doctor.id] && !availability[doctor.id].error && !availability[doctor.id].intervals.length).length;
+  const withoutShiftDoctors = doctors.filter(doctor => doctor.status === 'ACTIVE' && availability[doctor.id] && !availability[doctor.id].error && !availability[doctor.id].intervals.length);
+  const availabilityErrorCount = doctors.filter(doctor => doctor.status === 'ACTIVE' && availability[doctor.id]?.error).length;
   const title = section === 'overview' ? 'Lịch toàn phòng khám' : section === 'doctors' ? 'Xếp ca bác sĩ' : 'Đơn xin nghỉ ca';
 
   return <div className="patient-home-shell patient-desktop-portal admin-shell clinic-manager-shell clinic-roster-shell">
@@ -224,10 +227,39 @@ export function ClinicManagerScheduleWorkspace() {
         {section === 'overview' && <>
           <div className="clinic-roster-summary" aria-label="Tổng quan lịch làm việc">
             <div><span className="clinic-roster-stat-icon"><UsersRound size={21} /></span><div><span>Bác sĩ đang hoạt động</span><strong>{activeDoctors}</strong></div></div>
-            <div><span className="clinic-roster-stat-icon is-green"><Clock3 size={21} /></span><div><span>Khoảng làm việc tuần này</span><strong>{shiftCount}</strong></div></div>
-            <div><span className="clinic-roster-stat-icon is-amber"><CalendarX2 size={21} /></span><div><span>Chưa có giờ khả dụng</span><strong>{withoutShifts}</strong></div></div>
+            <div><span className="clinic-roster-stat-icon is-green"><Clock3 size={21} /></span><div><span>Khoảng làm việc trong tuần</span><strong>{shiftCount}</strong></div></div>
+            <button type="button" aria-label="Xem bác sĩ chưa có giờ khả dụng" aria-haspopup="dialog" disabled={rosterBusy || Boolean(rosterError)} onClick={() => setShowWithoutShifts(true)}><span className="clinic-roster-stat-icon is-amber"><CalendarX2 size={21} /></span><div><span>Chưa có giờ khả dụng</span><strong>{rosterBusy ? '…' : rosterError ? '—' : withoutShiftDoctors.length}</strong><small>{availabilityErrorCount ? `${availabilityErrorCount} bác sĩ chưa tải được lịch` : 'Xem danh sách →'}</small></div></button>
             <button type="button" onClick={() => navigate('/workspace/clinic_manager/leave-requests')}><span className="clinic-roster-stat-icon is-violet"><ClipboardCheck size={21} /></span><div><span>Đơn nghỉ chờ duyệt</span><strong>{pendingLeaves}</strong><small>Xem đơn nghỉ →</small></div></button>
           </div>
+          <Modal
+            open={showWithoutShifts}
+            title="Bác sĩ chưa có giờ khả dụng"
+            centered
+            width={660}
+            onCancel={() => setShowWithoutShifts(false)}
+            footer={<Button onClick={() => setShowWithoutShifts(false)}>Đóng</Button>}
+          >
+            <div className="clinic-without-shifts">
+              <p className="clinic-without-shifts-week">Tuần {week} – {days[6]}</p>
+              <p>Danh sách bác sĩ đang hoạt động không có khoảng làm việc hiệu lực trong tuần đang chọn, sau khi trừ ca nghỉ được duyệt. Đây là giờ làm việc, chưa trừ các lịch hẹn đã đặt.</p>
+              {rosterBusy ? <p role="status">Đang cập nhật lịch làm việc…</p> : rosterError ? <Alert type="error" showIcon title="Không thể tải lịch bác sĩ" description={rosterError} /> : <>
+                {availabilityErrorCount > 0 && <Alert type="warning" showIcon title={`${availabilityErrorCount} bác sĩ chưa tải được lịch`} description="Các bác sĩ này chưa được tính vào số liệu và danh sách bên dưới. Vui lòng làm mới để kiểm tra lại." />}
+                <ul className="clinic-without-shifts-list" aria-label="Bác sĩ chưa có giờ làm hiệu lực">
+                  {withoutShiftDoctors.map(doctor => <li key={doctor.id}>
+                    <Avatar size={40} src={doctor.profile?.photoUrl || undefined} alt="" aria-hidden="true">{doctorName(doctor).split(/\s+/).slice(-2).map(word => word[0]).join('').toUpperCase()}</Avatar>
+                    <div><strong>{doctorName(doctor)}</strong><small>{doctor.specialties?.map(item => item.name).join(', ') || 'Chưa gán chuyên khoa'}</small><span>Không có giờ làm hiệu lực trong tuần</span></div>
+                    <Button type="primary" aria-label={`Xếp ca cho ${doctorName(doctor)}`} onClick={() => {
+                      setSelectedId(doctor.id);
+                      setEditorQuery('');
+                      setShowWithoutShifts(false);
+                      navigate('/workspace/clinic_manager/doctors');
+                    }}>Xếp ca</Button>
+                  </li>)}
+                </ul>
+                {!withoutShiftDoctors.length && <p role="status">Không có bác sĩ nào đã tải được lịch mà chưa có giờ làm hiệu lực trong tuần này.</p>}
+              </>}
+            </div>
+          </Modal>
           <section className="clinic-card clinic-roster-card" aria-label="Lịch làm việc tất cả bác sĩ">
             <div className="clinic-roster-heading"><div><h2>Lịch làm việc hiệu lực</h2><p>Đã trừ ca nghỉ được duyệt; giờ thực sự còn đặt được xem tại mục Xếp ca bác sĩ.</p></div>
               <div className="clinic-week-controls"><button type="button" aria-label="Tuần trước" onClick={() => setWeek(addDays(week, -7))}><ArrowLeft size={16} /></button><label>Chọn tuần <input type="date" value={week} onChange={event => event.target.value && setWeek(monday(event.target.value))} /></label><button type="button" aria-label="Tuần sau" onClick={() => setWeek(addDays(week, 7))}><ArrowRight size={16} /></button><button type="button" onClick={() => setWeek(monday(localToday()))}>Tuần này</button></div>
@@ -251,7 +283,12 @@ export function ClinicManagerScheduleWorkspace() {
             })}{!visibleDoctors.length && <p className="clinic-roster-empty-list">Không tìm thấy bác sĩ phù hợp.</p>}</div></div></>}
           </section>
         </>}
-        {section === 'doctors' && <section className="clinic-roster-editor"><div className="clinic-card clinic-roster-doctors"><div className="clinic-card-head"><h2>Chọn bác sĩ để xếp ca</h2><span>{editorDoctors.length}/{doctors.length}</span></div><label className="clinic-roster-doctor-search"><Search size={17} /><input type="search" value={editorQuery} onChange={event => setEditorQuery(event.target.value)} placeholder="Tìm tên hoặc chuyên khoa" aria-label="Tìm bác sĩ để xếp ca" /></label><div className="clinic-roster-doctor-list">{editorDoctors.map(doctor => <button key={doctor.id} type="button" className={selectedId === doctor.id ? 'is-selected' : ''} onClick={() => setSelectedId(doctor.id)}><strong>{doctorName(doctor)}</strong><small>{doctor.specialties?.map(item => item.name).join(', ') || 'Chưa gán chuyên khoa'}</small><span>{doctor.status === 'ACTIVE' ? 'Đang hoạt động' : 'Tạm ngưng'}</span></button>)}{!editorDoctors.length && <p className="clinic-roster-empty-list">Không tìm thấy bác sĩ.</p>}</div></div><div className="clinic-card clinic-roster-detail">{metaError && <p className="clinic-note" role="alert">{metaError}</p>}{detailBusy ? <p role="status">Đang tải ca làm…</p> : detailError ? <div role="alert"><p>{detailError}</p><button type="button" onClick={() => setDetailVersion(value => value + 1)}>Thử lại</button></div> : detail && detail.id === selectedId ? <><div className="clinic-roster-detail-head"><div><span className="clinic-kicker">Lịch của bác sĩ</span><h2>{doctorName(detail)}</h2><p>{detail.specialties?.map(item => item.name).join(', ') || 'Chưa gán chuyên khoa'} · {detail.status === 'ACTIVE' ? 'Đang hoạt động' : 'Tạm ngưng'}</p></div><CalendarDays size={22} /></div><DoctorScheduling key={detail.id} request={auth.request} doctorId={detail.id} schedules={schedules} rooms={rooms} overrides={detail.availabilities ?? []} services={services} refresh={refresh} /></> : <p>Chọn bác sĩ trong danh sách để xem và xếp ca.</p>}</div></section>}
+        {section === 'doctors' && <section className="clinic-roster-editor"><div className="clinic-card clinic-roster-doctors"><div className="clinic-card-head"><h2>Chọn bác sĩ để xếp ca</h2><span>{editorDoctors.length}/{doctors.length}</span></div><label className="clinic-roster-doctor-search"><Search size={17} /><input type="search" value={editorQuery} onChange={event => setEditorQuery(event.target.value)} placeholder="Tìm tên hoặc chuyên khoa" aria-label="Tìm bác sĩ để xếp ca" /></label><div className="clinic-roster-doctor-list">{editorDoctors.map(doctor => <button key={doctor.id} type="button" aria-pressed={selectedId === doctor.id} className={selectedId === doctor.id ? 'is-selected' : ''} onClick={() => setSelectedId(doctor.id)}>
+          <Avatar className="clinic-roster-doctor-avatar" size={40} src={doctor.profile?.photoUrl || undefined} alt="" aria-hidden="true">
+            {doctorName(doctor).split(/\s+/).slice(-2).map(word => word[0]).join('').toUpperCase()}
+          </Avatar>
+          <div className="clinic-roster-doctor-copy"><strong>{doctorName(doctor)}</strong><small>{doctor.specialties?.map(item => item.name).join(', ') || 'Chưa gán chuyên khoa'}</small><span>{doctor.status === 'ACTIVE' ? 'Đang hoạt động' : 'Tạm ngưng'}</span></div>
+        </button>)}{!editorDoctors.length && <p className="clinic-roster-empty-list">Không tìm thấy bác sĩ.</p>}</div></div><div className="clinic-card clinic-roster-detail">{metaError && <p className="clinic-note" role="alert">{metaError}</p>}{detailBusy ? <p role="status">Đang tải ca làm…</p> : detailError ? <div role="alert"><p>{detailError}</p><button type="button" onClick={() => setDetailVersion(value => value + 1)}>Thử lại</button></div> : detail && detail.id === selectedId ? <><div className="clinic-roster-detail-head"><div><span className="clinic-kicker">Lịch của bác sĩ</span><h2>{doctorName(detail)}</h2><p>{detail.specialties?.map(item => item.name).join(', ') || 'Chưa gán chuyên khoa'} · {detail.status === 'ACTIVE' ? 'Đang hoạt động' : 'Tạm ngưng'}</p></div><CalendarDays size={22} /></div><DoctorScheduling key={detail.id} request={auth.request} doctorId={detail.id} doctorSpecialtyIds={detail.specialties?.map(item => item.id) ?? []} schedules={schedules} rooms={rooms} overrides={detail.availabilities ?? []} services={services} refresh={refresh} /></> : <p>Chọn bác sĩ trong danh sách để xem và xếp ca.</p>}</div></section>}
         {section === 'leave-requests' && <DoctorLeaveApprovals request={auth.request} onChanged={refresh} />}
       </div>
     </main>

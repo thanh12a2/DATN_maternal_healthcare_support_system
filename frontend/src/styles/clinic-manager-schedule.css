@@ -9,6 +9,7 @@ body:has(.clinic-roster-shell) { overflow-x: clip; }
 .clinic-roster-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .clinic-roster-summary > div, .clinic-roster-summary > button { display: flex; align-items: center; gap: 14px; min-height: 94px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--fg); text-align: left; box-shadow: 0 6px 22px color-mix(in oklch, var(--deep) 6%, transparent); }
 .clinic-roster-summary > button { cursor: pointer; }
+.clinic-roster-summary > button:disabled { cursor: wait; opacity: .65; }
 .clinic-roster-summary > button:hover { border-color: color-mix(in oklch, var(--accent) 40%, var(--border)); background: var(--accent-soft); }
 .clinic-roster-summary > :is(div, button) > div { display: grid; gap: 5px; min-width: 0; }
 .clinic-roster-summary > :is(div, button) > div > span { color: var(--muted); font-size: 13px; font-weight: 650; }
@@ -18,6 +19,20 @@ body:has(.clinic-roster-shell) { overflow-x: clip; }
 .clinic-roster-summary .clinic-roster-stat-icon.is-green { background: var(--success-soft); color: var(--success); }
 .clinic-roster-summary .clinic-roster-stat-icon.is-amber { background: #fff4e0; color: #e08a00; }
 .clinic-roster-summary .clinic-roster-stat-icon.is-violet { background: #f1ecff; color: #7953dc; }
+.clinic-without-shifts { display: grid; gap: 14px; line-height: 1.6; }
+.clinic-without-shifts p { margin: 0; }
+.clinic-without-shifts-week { color: var(--deep); font-weight: 700; }
+.clinic-without-shifts-list { display: grid; gap: 10px; max-height: 50dvh; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.clinic-without-shifts-list li { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; }
+.clinic-without-shifts-list .ant-avatar { flex-shrink: 0; background: var(--accent-soft); color: var(--deep); }
+.clinic-without-shifts-list li > div { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.clinic-without-shifts-list strong { color: var(--fg); font-size: 14px; }
+.clinic-without-shifts-list small, .clinic-without-shifts-list li > div > span { color: var(--muted); font-size: 12px; }
+@media (max-width: 480px) {
+  .clinic-without-shifts-list li { flex-wrap: wrap; }
+  .clinic-without-shifts-list li > div { flex-basis: calc(100% - 52px); }
+  .clinic-without-shifts-list button { margin-left: auto; }
+}
 .clinic-roster-card { padding: 0; overflow: clip; }
 .clinic-roster-heading { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 18px 20px 14px; }
 .clinic-roster-heading h2 { margin: 0; font-size: 18px; }
@@ -68,16 +83,29 @@ body:has(.clinic-roster-shell) { overflow-x: clip; }
 .clinic-roster-doctor-search { display: flex; align-items: center; gap: 8px; margin: 12px 12px 4px; padding: 0 11px; border: 1px solid var(--border); border-radius: 10px; color: var(--muted); background: var(--bg); }
 .clinic-roster-doctor-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .clinic-roster-doctor-search input { width: 100%; min-width: 0; min-height: 42px; border: 0; outline: 0; background: transparent; color: var(--fg); font-size: 13px; }
-.clinic-roster-doctor-list { max-height: 650px; overflow: auto; padding: 7px; }
-.clinic-roster-doctor-list button { display: grid; gap: 3px; width: 100%; margin: 0 0 4px; padding: 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--fg); text-align: left; cursor: pointer; }
+.clinic-roster-doctor-list { max-height: 650px; overflow: auto; padding: 7px; scrollbar-width: thin; scrollbar-color: #b4c8dc transparent; }
+@supports selector(::-webkit-scrollbar) {
+  .clinic-roster-doctor-list { scrollbar-width: auto; scrollbar-color: auto; }
+  .clinic-roster-doctor-list::-webkit-scrollbar { width: 5px; height: 5px; }
+  .clinic-roster-doctor-list::-webkit-scrollbar-track { background: transparent; }
+  .clinic-roster-doctor-list::-webkit-scrollbar-thumb { border-radius: 999px; background: #b4c8dc; }
+  .clinic-roster-doctor-list::-webkit-scrollbar-thumb:hover { background: #7899b8; }
+  .clinic-roster-doctor-list::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+}
+.clinic-roster-doctor-list button { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 4px; padding: 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--fg); text-align: left; cursor: pointer; }
 .clinic-roster-doctor-list button:hover, .clinic-roster-doctor-list button.is-selected { background: var(--accent-soft); border-color: #bdd6ed; }
 .clinic-roster-doctor-list strong { font-size: 13px; }
-.clinic-roster-doctor-list small, .clinic-roster-doctor-list span { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.clinic-roster-doctor-copy { display: grid; gap: 3px; min-width: 0; }
+.clinic-roster-doctor-copy small, .clinic-roster-doctor-copy > span { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.clinic-roster-doctor-avatar { flex-shrink: 0; background: var(--accent-soft); color: var(--deep); font-weight: 700; }
 .clinic-roster-detail-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); color: var(--deep); }
 .clinic-roster-detail-head h2 { margin: 4px 0 0; font-size: 19px; }
 .clinic-roster-detail-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
 .clinic-roster-detail .clinic-scheduling { grid-template-columns: minmax(0, 1fr) minmax(320px, .95fr); align-items: start; gap: 12px; margin-top: 16px; }
 .clinic-roster-detail .clinic-slot-preview, .clinic-roster-detail .clinic-scheduling-extra, .clinic-roster-detail .clinic-note { grid-column: 1 / -1; }
+.clinic-service-field { display: grid; min-width: 0; gap: 6px; }
+.clinic-service-select { width: 100%; min-width: 0; min-height: 44px; font-weight: 500; }
+.clinic-service-select .ant-select-content, .clinic-service-select .ant-select-selection-item { min-width: 0; }
 .clinic-roster-shell .clinic-schedule-form, .clinic-roster-shell .clinic-schedule-list, .clinic-roster-shell .clinic-slot-preview { min-width: 0; margin: 0; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); scroll-margin-top: 90px; }
 .clinic-roster-shell .clinic-schedule-section-head { display: grid; gap: 5px; margin-bottom: 6px; }
 .clinic-roster-shell .clinic-schedule-section-head > strong { color: var(--fg); font-size: 16px; line-height: 1.35; }
@@ -110,7 +138,7 @@ body:has(.clinic-roster-shell) { overflow-x: clip; }
 .clinic-roster-shell .clinic-leave-conflicts li { margin: 3px 0; }
 .clinic-roster-shell .clinic-leave-conflicts p { margin: 5px 0 0; }
 @media (max-width: 1280px) { .clinic-roster-detail .clinic-scheduling { grid-template-columns: 1fr; } }
-@media (max-width: 900px) { .clinic-roster-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .clinic-roster-editor { grid-template-columns: 1fr; } .clinic-roster-doctor-list { display: flex; overflow: auto; max-height: none; } .clinic-roster-doctor-list button { min-width: 180px; } }
+@media (max-width: 900px) { .clinic-roster-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .clinic-roster-editor { grid-template-columns: 1fr; } .clinic-roster-doctor-list { display: flex; overflow: auto; max-height: none; } .clinic-roster-doctor-list button { flex: 0 0 240px; width: 240px; } }
 @media (max-width: 720px) {
   .clinic-roster-scroll { display: none; }
   .clinic-mobile-roster { display: block; border-top: 1px solid var(--border); }

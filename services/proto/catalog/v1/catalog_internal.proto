@@ -9,8 +9,19 @@ option java_multiple_files = true;
 option java_package = "vn.maternal.catalog.v1";
 
 service CatalogInternalService {
+  rpc GetServiceCapabilities(GetServiceCapabilitiesRequest) returns (ServiceCapabilities);
   rpc ResolveBookingOffering(ResolveBookingOfferingRequest) returns (ResolveBookingOfferingResponse);
   rpc BatchResolveServices(BatchResolveServicesRequest) returns (BatchResolveServicesResponse);
+}
+
+message GetServiceCapabilitiesRequest {
+  maternal.common.v1.RequestContext context = 1;
+  string service_id = 2;
+}
+message ServiceCapabilities {
+  string service_id = 1;
+  bool preterm_prediction_enabled = 2;
+  int64 service_version = 3;
 }
 
 message ResolveBookingOfferingRequest {

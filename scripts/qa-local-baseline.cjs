@@ -28,11 +28,11 @@ const output = path.resolve(process.env.QA_OUTPUT_DIR || 'docs/testing/baseline-
   let failure;
   try {
     const adminRole = role === 'admin';
-    await page.goto('http://localhost:3000' + (adminRole ? '/admin/login' : '/'), { waitUntil: 'commit' });
+    await page.goto('http://localhost:3000' + (adminRole ? '/dang-nhap' : '/'), { waitUntil: 'commit' });
     await page.waitForTimeout(500);
     if (adminRole) {
       if (!new URL(page.url()).pathname.includes('/workspace/admin/')) {
-        await page.locator('#admin-login-email').fill(emails[role]);
+        await page.locator('#login-email').fill(emails[role]);
         await page.locator('input[name="password"]').fill(process.env.QA_DEMO_PASSWORD || 'Demo@123456');
         await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
         await page.waitForURL(url => url.pathname.includes('/workspace/admin/'));

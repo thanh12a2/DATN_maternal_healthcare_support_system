@@ -38,6 +38,7 @@ export class ListAdminServicesQueryDto extends ListServicesQueryDto {
 }
 
 export class CreateServiceDto {
+  @IsOptional() @IsBoolean() pretermPredictionEnabled?: boolean;
   @IsString() @Length(2, 50) code!: string;
   @IsOptional() @IsString() @Length(2, 160) slug?: string;
   @IsString() @Length(2, 200) name!: string;
@@ -74,6 +75,7 @@ export class CreateServiceDto {
 }
 
 export class UpdateServiceDto {
+  @IsOptional() @IsBoolean() pretermPredictionEnabled?: boolean;
   @IsOptional() @IsString() @Length(2, 50) code?: string;
   @IsOptional() @IsString() @Length(2, 160) slug?: string;
   @IsOptional() @IsString() @Length(2, 200) name?: string;

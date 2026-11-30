@@ -69,7 +69,8 @@ import { DoctorClinicalResources } from './DoctorClinicalResources';
 import { DoctorClinicalFiles } from './DoctorClinicalFiles';
 import { DoctorClinicalOrders } from './DoctorClinicalOrders';
 import { DoctorClinicalServiceOrders } from './DoctorClinicalServiceOrders';
-import { DoctorPretermPrediction } from './DoctorPretermPrediction';
+import { EncounterPretermAssessment } from './EncounterPretermAssessment';
+import { getEncounterPretermContext, type EncounterPretermContext } from '../../../services/prediction';
 
 import '../../../styles/doctor-consultation.css';
 
@@ -111,6 +112,8 @@ export function DoctorConsultationDetail({
 }: DoctorConsultationDetailProps) {
   // Tabs cấp cao: 1. Khám bệnh toàn diện, 2. Tiền sử & Khám cũ, 3. File kết quả
   const [activeTab, setActiveTab] = useState('consultation');
+  const [pretermContext, setPretermContext] = useState<EncounterPretermContext | null>(null);
+  const [pretermContextError, setPretermContextError] = useState('');
   const [busy, setBusy] = useState(false);
   const [refreshError, setRefreshError] = useState(false);
   const refreshBlockedRef = useRef(false);
@@ -199,6 +202,16 @@ export function DoctorConsultationDetail({
   const rawEncId = encounter?.id || appointment.encounterId;
   const encId = rawEncId ? String(rawEncId) : '';
   const version = Number(encounter?.version || 1);
+  useEffect(() => {
+    let active = true;
+    setPretermContext(null); setPretermContextError('');
+    if (encId) getEncounterPretermContext(request, encId).then(context => {
+      if (!active) return;
+      setPretermContext(context);
+      if (!context.enabled && !context.assessment) setActiveTab(current => current === 'preterm-prediction' ? 'consultation' : current);
+    }).catch(() => { if (active) setPretermContextError('Chưa tải được cấu hình hỗ trợ sinh non của dịch vụ. Hãy tải lại ca khám để kiểm tra.'); });
+    return () => { active = false; };
+  }, [encId, request]);
   const latestVersionRef = useRef(version);
   useEffect(() => {
     latestVersionRef.current = version;
@@ -2274,13 +2287,18 @@ export function DoctorConsultationDetail({
                 </div>
               ),
             },
-            {
+            ...((pretermContext?.enabled || pretermContext?.assessment) ? [{
               key: 'preterm-prediction',
               label: <span style={{ fontWeight: 700 }}><ExperimentOutlined /> Dự đoán sinh non</span>,
-              children: <DoctorPretermPrediction key={appointment.id} request={request} />,
-            },
+              children: <EncounterPretermAssessment key={encId} request={request} encounterId={encId} version={version} context={pretermContext} canEdit={canEdit} onSaved={(assessment, encounterVersion) => {
+                setPretermContext(current => current ? { ...current, assessment, encounterVersion } : current);
+                latestVersionRef.current = encounterVersion;
+                setEncounter(current => current ? { ...current, version: encounterVersion } : current);
+              }} />,
+            }] : []),
           ]}
         />
+        {pretermContextError && <Alert type="warning" showIcon style={{ marginTop: 12 }} title={pretermContextError} />}
       </div>
 
       {/* ─── MODAL XEM CHI TIẾT LƯỢT KHÁM CŨ ─── */}

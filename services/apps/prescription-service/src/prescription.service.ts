@@ -302,6 +302,7 @@ export class PrescriptionService {
       patientId: p.patientId,
       pregnancyEpisodeId: p.pregnancyEpisodeId,
       prescribingDoctorId: p.prescribingDoctorId,
+      supersedesPrescriptionId: p.supersedesPrescriptionId ?? null,
       doctorId: p.prescribingDoctorId,
       status: p.status,
       version: p.version,

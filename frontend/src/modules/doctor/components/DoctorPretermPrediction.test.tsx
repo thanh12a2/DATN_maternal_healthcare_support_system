@@ -62,6 +62,35 @@ function fillForm() {
 }
 
 describe('doctor preterm prediction', () => {
+  it('scrolls to the score summary after calculating', async () => {
+    const previous = HTMLElement.prototype.scrollIntoView;
+    const targets: HTMLElement[] = [];
+    HTMLElement.prototype.scrollIntoView = function () { targets.push(this); };
+    try {
+      const request = vi.fn().mockResolvedValueOnce({ data: model }).mockResolvedValueOnce({ data: prediction });
+      render(<DoctorPretermPrediction request={request} />);
+      await screen.findByRole('spinbutton', { name: /Tuổi mẹ/ });
+      fillForm();
+      fireEvent.click(screen.getByRole('button', { name: /Tính dự đoán/ }));
+      await screen.findByText('0.7100');
+      await waitFor(() => expect(targets.at(-1)).toHaveClass('preterm-score-visual'));
+    } finally {
+      HTMLElement.prototype.scrollIntoView = previous;
+    }
+  });
+
+  it('restores saved encounter inputs and submits through the encounter persistence callback', async () => {
+    const request = vi.fn().mockResolvedValue({ data: model });
+    const save = vi.fn().mockResolvedValue(prediction);
+    render(<DoctorPretermPrediction request={request} initialValues={{ mager: 38, feduc: null }} runPrediction={save} />);
+    expect(await screen.findByRole('spinbutton', { name: /Tuổi mẹ/ })).toHaveValue('38');
+    expect(screen.getByRole('checkbox', { name: 'feduc: Chưa biết' })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /Tính dự đoán/ }));
+    expect(await screen.findByText('0.7100')).toBeInTheDocument();
+    expect(save).toHaveBeenCalledWith(model.modelSha256, { mager: 38, feduc: null }, expect.any(AbortSignal));
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the interview question and field-specific instructions', async () => {
     const guidedModel: PredictionModel = {
       ...model,

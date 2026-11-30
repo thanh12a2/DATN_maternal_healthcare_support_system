@@ -78,7 +78,7 @@ export default function AdminWorkspacePage() {
 
   async function logout() {
     await auth.signOut();
-    navigate('/admin/login', { replace: true });
+    navigate('/dang-nhap', { replace: true });
   }
 
   return (

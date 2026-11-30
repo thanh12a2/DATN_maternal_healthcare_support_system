@@ -38,10 +38,7 @@ export function PortalLandingPage() {
   const [content, setContent] = useState<{
     html: string;
     data: LandingData;
-  }>(() => {
-    const data: LandingData = { specialties: [], services: [], doctors: [], errors: [] };
-    return { html: buildLandingDocument(data), data };
-  });
+  } | null>(null);
   const [summary, setSummary] = useState<Element | null>(null);
   const [footer, setFooter] = useState<Element | null>(null);
   const [revision, setRevision] = useState(0);
@@ -154,7 +151,10 @@ export function PortalLandingPage() {
   }, [summary, auth.status]);
   return (
     <div className="portal-landing-shell">
-      <PublicPortalHeader specialties={content.data.specialties} onHomeClick={scrollHome} />
+      <PublicPortalHeader specialties={content?.data.specialties ?? null} onHomeClick={scrollHome} />
+      {/* Start the video and animations only after the first data load. Replacing
+          an already-playing srcDoc would navigate the iframe and restart both. */}
+      {content ? (
         <iframe
           ref={frame}
           title="Cổng bệnh nhân Tâm An"
@@ -169,8 +169,14 @@ export function PortalLandingPage() {
             background: '#faf3e4',
           }}
         />
+      ) : (
+        <div className="portal-landing-loading" role="status">
+          <img src="/images/pregnancy-7089337.jpg" alt="" />
+          <span>Đang chuẩn bị nội dung chăm sóc cho bạn…</span>
+        </div>
+      )}
       {summary && createPortal(
-        <PatientSummary doctors={content.data.doctors} />,
+        <PatientSummary doctors={content?.data.doctors ?? []} />,
         summary,
       )}
       {footer && createPortal(<PublicPortalFooter onHomeClick={scrollHome} />, footer)}

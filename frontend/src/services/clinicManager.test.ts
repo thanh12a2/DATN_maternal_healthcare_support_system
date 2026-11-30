@@ -4,11 +4,19 @@ import {
   cancelManagedDoctorSchedule,
   createManagerAppointment,
   createManagedDoctorSchedule,
+  getManagedDoctorAvailability,
   listManagedReceptionists,
   updateManagedDoctorSchedule,
 } from './clinicManager';
 
 describe('Clinic Manager API', () => {
+  it('distinguishes an empty availability response from invalid data', async () => {
+    const request = vi.fn().mockResolvedValueOnce({ data: { intervals: [] } })
+      .mockResolvedValueOnce({ data: {} });
+    expect(await getManagedDoctorAvailability(request as Requester, 'doctor-1', '2026-11-23', '2026-11-30')).toEqual([]);
+    await expect(getManagedDoctorAvailability(request as Requester, 'doctor-1', '2026-11-23', '2026-11-30')).rejects.toThrow('Dữ liệu giờ làm việc của bác sĩ không hợp lệ');
+  });
+
   it('reads receptionist items from the nested backend envelope', async () => {
     const request = vi.fn(async () => ({ data: { items: [{ id: 'r1', profile: { fullName: 'Lễ tân A' } }], nextCursor: null } })) as Requester;
     expect(await listManagedReceptionists(request)).toEqual([{ id: 'r1', profile: { fullName: 'Lễ tân A' } }]);

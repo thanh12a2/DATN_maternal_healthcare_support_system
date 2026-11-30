@@ -42,8 +42,8 @@ beforeEach(() => {
 });
 
 describe('AppRouter patient flow', () => {
-  it('renders the login form after redirecting an anonymous booking visit', async () => {
-    window.history.replaceState({}, '', '/dat-lich');
+  it.each(['/dat-lich', '/ho-so-kham', '/lich-uong-thuoc'])('requires patient login before opening %s', async (path) => {
+    window.history.replaceState({}, '', path);
     render(<AppRouter />);
 
     await waitFor(() => expect(window.location.pathname).toBe('/dang-nhap'));
@@ -79,7 +79,22 @@ describe('AppRouter login routes', () => {
     expect(window.location.search).toBe('?token=example-token');
   });
 
-  it('keeps both login paths available during an authenticated admin session', async () => {
+  it.each(['/admin/login', '/admin/dang-nhap'])('does not expose the removed %s page', async (path) => {
+    window.history.replaceState({}, '', path);
+    render(<AppRouter />);
+    expect(await screen.findByRole('heading', { name: 'Trang này không tồn tại' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe(path);
+    expect(screen.queryByTestId('login-view')).toBeNull();
+  });
+
+  it('redirects an anonymous admin workspace visit to the shared login', async () => {
+    window.history.replaceState({}, '', '/workspace/admin/overview');
+    render(<AppRouter />);
+    await waitFor(() => expect(window.location.pathname).toBe('/dang-nhap'));
+    expect(await screen.findByTestId('login-view')).toBeInTheDocument();
+  });
+
+  it('keeps the shared login paths available during an authenticated admin session', async () => {
     window.localStorage.setItem('an-tam-admin-session', JSON.stringify(adminSession));
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
       JSON.stringify({ user: adminSession.user }),
@@ -88,7 +103,7 @@ describe('AppRouter login routes', () => {
     window.history.replaceState({}, '', '/admin/login');
     render(<AppRouter />);
 
-    expect(await screen.findByTestId('admin-login-view')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Trang này không tồn tại' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/admin/login');
 
     act(() => navigate('/dang-nhap'));

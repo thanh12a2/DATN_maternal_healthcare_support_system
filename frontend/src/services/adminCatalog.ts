@@ -66,6 +66,7 @@ export interface MedicalServiceItem {
   thumbnailUrl?: string | null;
   durationMinutes?: number | null;
   bookingEnabled: boolean;
+  pretermPredictionEnabled?: boolean;
   doctorRankSelectionPolicy: DoctorRankSelectionPolicy;
   status: CatalogStatus;
   version: number;
@@ -103,6 +104,7 @@ export interface ListAdminServicesParams {
 }
 
 export interface CreateServicePayload {
+  pretermPredictionEnabled?: boolean;
   code: string;
   slug?: string;
   name: string;
@@ -122,6 +124,7 @@ export interface CreateServicePayload {
 }
 
 export interface UpdateServicePayload {
+  pretermPredictionEnabled?: boolean;
   code?: string;
   slug?: string;
   name?: string;

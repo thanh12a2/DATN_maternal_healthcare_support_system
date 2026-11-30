@@ -183,7 +183,10 @@ export async function getManagedDoctorAvailability(
   const response = data<{ intervals?: ManagedDoctorInterval[] }>(
     await request(`/api/doctors/${encodeURIComponent(doctorId)}/availability?${query}`),
   );
-  return Array.isArray(response.intervals) ? response.intervals : [];
+  if (!response || !Array.isArray(response.intervals)) {
+    throw new Error('Dữ liệu giờ làm việc của bác sĩ không hợp lệ. Vui lòng thử lại.');
+  }
+  return response.intervals;
 }
 
 export async function listClinicRooms(request: Requester) {

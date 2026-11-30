@@ -71,6 +71,29 @@ beforeEach(() => {
 });
 
 describe('patient landing integration', () => {
+  it('waits for initial public data before starting the video document', async () => {
+    let finishDoctors!: (value: unknown) => void;
+    mocks.api.mockImplementation((path: string) =>
+      path === '/api/doctors'
+        ? new Promise((resolve) => { finishDoctors = resolve; })
+        : Promise.resolve({ data: [] }),
+    );
+    const view = render(<PortalLandingPage />);
+    expect(screen.getByRole('status')).toHaveTextContent('Đang chuẩn bị nội dung');
+    expect(screen.queryByTitle('Cổng bệnh nhân Tâm An')).toBeNull();
+    await act(async () => { finishDoctors({ data: [] }); });
+
+    const { frame, doc } = await mountDocument();
+    const original = frame.srcdoc;
+    const video = doc.querySelector('#hero video');
+    expect(video).not.toBeNull();
+    expect(screen.queryByText('Đang chuẩn bị nội dung chăm sóc cho bạn…')).toBeNull();
+    view.rerender(<PortalLandingPage />);
+    expect(frame.srcdoc).toBe(original);
+    expect(frame.contentDocument?.querySelector('#hero video')).toBe(video);
+    expect(mocks.api).toHaveBeenCalledTimes(4); // Includes the empty-specialties fallback.
+  });
+
   it('opens the six maternity milestones without the week slider', async () => {
     render(<PortalLandingPage />);
     const { doc } = await mountDocument();

@@ -112,6 +112,8 @@ export class AppointmentDomainService {
       this.ctx(auth),
     );
     const specialty = offering.offering.requiredSpecialtyId;
+    if (!specialty)
+      this.fail(422, 'SERVICE_SPECIALTY_NOT_CONFIGURED', 'Catalog service specialty is not configured');
     let doctors: any[] = [];
 
     if (q.selectionMode === SelectionMode.DOCTOR) {
@@ -122,6 +124,7 @@ export class AppointmentDomainService {
         specialty,
         this.ctx(auth),
       );
+      this.assertDoctorEligible(r.doctor, specialty);
       doctors = [r.doctor];
     } else {
       // Bắt buộc chỉ lọc bác sĩ ngạch tiêu chuẩn BASIC (Phụ phí = 0đ)
@@ -133,7 +136,7 @@ export class AppointmentDomainService {
         this.ctx(auth),
       );
       doctors = (r.doctors ?? []).filter(
-        (d: any) => d.status === 'DOCTOR_OPERATIONAL_STATUS_ACTIVE',
+        (d: any) => d.status === 'DOCTOR_OPERATIONAL_STATUS_ACTIVE' && Array.isArray(d.specialtyIds) && d.specialtyIds.includes(specialty),
       );
     }
 
@@ -481,6 +484,8 @@ export class AppointmentDomainService {
       ctx,
     );
     const specialty = firstOffering.offering.requiredSpecialtyId;
+    if (!specialty)
+      this.fail(422, 'SERVICE_SPECIALTY_NOT_CONFIGURED', 'Catalog service specialty is not configured');
 
     if (dto.selectionMode === SelectionMode.DOCTOR) {
       const result = await this.deps.doctorEligibility(
@@ -489,9 +494,8 @@ export class AppointmentDomainService {
         ctx,
       );
       doctor = result.doctor;
+      this.assertDoctorEligible(doctor, specialty);
       rank = doctor.consultationRankCode;
-      if (!doctor || doctor.status !== 'DOCTOR_OPERATIONAL_STATUS_ACTIVE')
-        this.fail(422, 'DOCTOR_NOT_ELIGIBLE', 'No eligible doctor');
       const av = await this.deps.doctorAvailability(
         doctor.doctorId,
         start,
@@ -519,7 +523,7 @@ export class AppointmentDomainService {
         ctx,
       );
       const candidateDocs = (result.doctors ?? []).filter(
-        (d: any) => d.status === 'DOCTOR_OPERATIONAL_STATUS_ACTIVE',
+        (d: any) => d.status === 'DOCTOR_OPERATIONAL_STATUS_ACTIVE' && Array.isArray(d.specialtyIds) && d.specialtyIds.includes(specialty),
       );
       if (!candidateDocs.length) {
         this.fail(
@@ -777,10 +781,8 @@ export class AppointmentDomainService {
         ctx,
       )
     ).doctor;
-    if (
-      doctor.status !== 'DOCTOR_OPERATIONAL_STATUS_ACTIVE' ||
-      doctor.consultationRankCode !== hold.rankCode
-    )
+    this.assertDoctorEligible(doctor, offering.requiredSpecialtyId);
+    if (doctor.consultationRankCode !== hold.rankCode)
       this.fail(422, 'DOCTOR_NOT_ELIGIBLE', 'Doctor changed');
     const estimate = await this.deps.queueEstimate(
       offering.serviceCode || 'INITIAL',
@@ -1113,8 +1115,7 @@ export class AppointmentDomainService {
     const doctor = (
       await this.deps.doctorEligibility(dto.doctorId, current.specialtyId, ctx)
     ).doctor;
-    if (doctor.status !== 'DOCTOR_OPERATIONAL_STATUS_ACTIVE')
-      this.fail(422, 'DOCTOR_NOT_ELIGIBLE', 'Doctor not eligible');
+    this.assertDoctorEligible(doctor, current.specialtyId);
     let roomId = current.roomId,
       roomCode = current.roomCode,
       roomNameSnapshot = current.roomNameSnapshot;
@@ -1428,6 +1429,17 @@ export class AppointmentDomainService {
         'patientId required for staff booking',
       );
     return value;
+  }
+  private assertDoctorEligible(doctor: any, specialtyId: string) {
+    if (!specialtyId)
+      this.fail(422, 'SERVICE_SPECIALTY_NOT_CONFIGURED', 'Catalog service specialty is not configured');
+    if (
+      !doctor ||
+      doctor.status !== 'DOCTOR_OPERATIONAL_STATUS_ACTIVE' ||
+      !Array.isArray(doctor.specialtyIds) ||
+      !doctor.specialtyIds.includes(specialtyId)
+    )
+      this.fail(422, 'DOCTOR_NOT_ELIGIBLE', 'Doctor must be active and assigned to the service specialty');
   }
   private staff(auth: PublicAuthContext) {
     if (!STAFF.includes(auth.role)) this.fail(403, 'FORBIDDEN', 'Staff only');

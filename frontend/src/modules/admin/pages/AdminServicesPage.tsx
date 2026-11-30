@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   Descriptions,
   Divider,
   Drawer,
@@ -586,6 +587,7 @@ export function AdminServicesPage() {
       kind: svc.kind,
       specialtyId: svc.specialtyId ?? undefined,
       bookingEnabled: svc.bookingEnabled,
+      pretermPredictionEnabled: Boolean(svc.pretermPredictionEnabled),
       doctorRankSelectionPolicy: svc.doctorRankSelectionPolicy,
       tagIds,
       status: svc.status,
@@ -2389,6 +2391,7 @@ export function AdminServicesPage() {
                           kind: 'CONSULTATION',
                           doctorRankSelectionPolicy: 'NOT_REQUIRED',
                           bookingEnabled: true,
+                          pretermPredictionEnabled: false,
                           status: 'ACTIVE',
                         });
                         setCreateModalOpen(true);
@@ -3401,6 +3404,9 @@ export function AdminServicesPage() {
             </div>
           </div>
 
+          <Form.Item name="pretermPredictionEnabled" valuePropName="checked" extra="Bác sĩ thu thập dữ liệu và đánh giá trong ca khám. Bệnh nhân xem báo cáo thông tin; điểm dự đoán chỉ dành cho bác sĩ.">
+            <Checkbox>Hỗ trợ thu thập thông tin dự đoán sinh non</Checkbox>
+          </Form.Item>
           <Form.Item
             name="summary"
             label="Tóm tắt giới thiệu ngắn gọn"
@@ -3549,6 +3555,9 @@ export function AdminServicesPage() {
             </div>
           </div>
 
+          <Form.Item name="pretermPredictionEnabled" valuePropName="checked" extra="Bật phần đánh giá sinh non trong ca khám. Điểm dự đoán được giữ riêng cho bác sĩ.">
+            <Checkbox>Hỗ trợ thu thập thông tin dự đoán sinh non</Checkbox>
+          </Form.Item>
           <Form.Item name="summary" label="Tóm tắt giới thiệu">
             <Input.TextArea rows={2} maxLength={500} showCount />
           </Form.Item>

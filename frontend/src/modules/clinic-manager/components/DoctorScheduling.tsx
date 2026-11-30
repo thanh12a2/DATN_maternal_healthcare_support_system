@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Button, Modal, Select } from 'antd';
+import { ApiError } from '../../../services/api';
 import type { Requester } from '../../../services/catalog';
 import {
   cancelDoctorAvailabilityOverride,
@@ -22,9 +24,10 @@ const tomorrow = () => {
 };
 const scheduleStatus = (value?: string) => ({ ACTIVE: 'Đang hiệu lực', CANCELLED: 'Đã hủy' } as Record<string, string>)[value ?? ''] ?? value ?? 'Chưa rõ';
 const shortTime = (value: string) => value.slice(0, 5);
+const searchText = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 
-export function DoctorScheduling({ request, doctorId, schedules, rooms, overrides, services, refresh }: {
-  request: Requester; doctorId: string; schedules: ManagedDoctorSchedule[];
+export function DoctorScheduling({ request, doctorId, doctorSpecialtyIds, schedules, rooms, overrides, services, refresh }: {
+  request: Requester; doctorId: string; doctorSpecialtyIds: string[]; schedules: ManagedDoctorSchedule[];
   rooms: ClinicRoom[]; overrides: DoctorAvailabilityItem[]; services: MedicalServiceItem[]; refresh: () => Promise<void>;
 }) {
   const [dayOfWeek, setDay] = useState(1);
@@ -43,6 +46,7 @@ export function DoctorScheduling({ request, doctorId, schedules, rooms, override
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [scheduleOverlap, setScheduleOverlap] = useState(false);
   const [previewDate, setPreviewDate] = useState(tomorrow);
   const [previewServiceId, setPreviewServiceId] = useState('');
   const [previewSlots, setPreviewSlots] = useState<ManagerBookableSlot[] | null>(null);
@@ -53,8 +57,20 @@ export function DoctorScheduling({ request, doctorId, schedules, rooms, override
   >(null);
   const [cancelReason, setCancelReason] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
+  const previewRequestId = useRef(0);
   const activeSchedules = schedules.filter(item => item.status !== 'CANCELLED');
   const cancelledSchedules = schedules.filter(item => item.status === 'CANCELLED');
+  const eligibleServices = services.filter(service => service.status === 'ACTIVE' && service.bookingEnabled && service.specialtyId && doctorSpecialtyIds.includes(service.specialtyId));
+  const previewServiceIsEligible = eligibleServices.some(service => service.id === previewServiceId);
+
+  useEffect(() => {
+    previewRequestId.current += 1;
+    setPreviewSlots(null);
+    setPreviewError('');
+    setPreviewBusy(false);
+    if (!previewServiceIsEligible) setPreviewServiceId('');
+    return () => { previewRequestId.current += 1; };
+  }, [doctorId, previewDate, previewServiceId, previewServiceIsEligible]);
 
   useEffect(() => {
     if (!cancelTarget) return;
@@ -66,23 +82,40 @@ export function DoctorScheduling({ request, doctorId, schedules, rooms, override
   }, [cancelTarget]);
 
   async function previewPatientSlots() {
-    if (!previewServiceId) return;
+    if (!previewServiceIsEligible) return;
+    const requestId = ++previewRequestId.current;
     setPreviewBusy(true); setPreviewError('');
-    try { setPreviewSlots(await listManagerBookableSlots(request, previewServiceId, doctorId, previewDate)); }
-    catch (error) { setPreviewSlots(null); setPreviewError(error instanceof Error ? error.message : 'Không tải được giờ đặt.'); }
-    finally { setPreviewBusy(false); }
+    try {
+      const slots = await listManagerBookableSlots(request, previewServiceId, doctorId, previewDate);
+      if (requestId === previewRequestId.current) setPreviewSlots(slots);
+    } catch (error) {
+      if (requestId === previewRequestId.current) {
+        setPreviewSlots(null);
+        setPreviewError(error instanceof ApiError && error.code === 'DOCTOR_NOT_ELIGIBLE'
+          ? 'Bác sĩ không thuộc chuyên khoa của dịch vụ hoặc không còn hoạt động. Vui lòng chọn lại.'
+          : error instanceof Error ? error.message : 'Không tải được giờ đặt.');
+      }
+    } finally { if (requestId === previewRequestId.current) setPreviewBusy(false); }
   }
 
   async function run(action: () => Promise<unknown>, success: string): Promise<boolean> {
     setBusy(true);
     setNotice('');
+    setScheduleOverlap(false);
     try {
       await action();
       await refresh();
       setNotice(success);
       return true;
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Không thể thực hiện thao tác.');
+      if (
+        (error instanceof ApiError && error.code === 'SCHEDULE_OVERLAP') ||
+        (error instanceof Error && error.message === 'SCHEDULE_OVERLAP')
+      ) {
+        setScheduleOverlap(true);
+      } else {
+        setNotice(error instanceof Error ? error.message : 'Không thể thực hiện thao tác.');
+      }
       return false;
     } finally {
       setBusy(false);
@@ -173,8 +206,20 @@ export function DoctorScheduling({ request, doctorId, schedules, rooms, override
     <section className="clinic-form clinic-compact-form clinic-slot-preview">
       <div className="clinic-schedule-section-head"><strong>Kiểm tra giờ bệnh nhân có thể đặt</strong><p>Dữ liệu từ lịch ca hiệu lực, sau khi trừ đơn nghỉ đã duyệt và lịch hẹn đã có.</p></div>
       <div className="clinic-form-pair"><label>Ngày khám<input type="date" min={tomorrow()} value={previewDate} onChange={e => { setPreviewDate(e.target.value); setPreviewSlots(null); }} /></label>
-        <label>Dịch vụ<select value={previewServiceId} onChange={e => { setPreviewServiceId(e.target.value); setPreviewSlots(null); }}><option value="">Chọn dịch vụ</option>{services.filter(s => s.status === 'ACTIVE' && s.bookingEnabled).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label></div>
-      <button type="button" disabled={previewBusy || !previewServiceId} onClick={() => void previewPatientSlots()}>{previewBusy ? 'Đang tải…' : 'Xem giờ còn đặt được'}</button>
+        <div className="clinic-service-field"><label htmlFor="clinic-preview-service">Dịch vụ</label><Select
+          id="clinic-preview-service"
+          className="clinic-service-select"
+          aria-label="Dịch vụ"
+          value={previewServiceIsEligible ? previewServiceId : undefined}
+          placeholder="Chọn hoặc tìm dịch vụ đúng chuyên khoa"
+          showSearch={{ filterOption: (input, option) => searchText(String(option?.label ?? '')).includes(searchText(input)) }}
+          allowClear
+          options={eligibleServices.map(service => ({ value: service.id, label: `${service.name} · ${service.code}` }))}
+          notFoundContent="Không tìm thấy dịch vụ phù hợp với chuyên khoa bác sĩ"
+          onChange={value => { setPreviewServiceId(value ?? ''); setPreviewSlots(null); }}
+        /></div></div>
+      {!eligibleServices.length && <p className="clinic-muted">Chưa có dịch vụ đang mở đặt lịch thuộc chuyên khoa của bác sĩ này.</p>}
+      <button type="button" disabled={previewBusy || !previewServiceIsEligible} onClick={() => void previewPatientSlots()}>{previewBusy ? 'Đang tải…' : 'Xem giờ còn đặt được'}</button>
       {previewError && <p role="alert">{previewError}</p>}
       {previewSlots && <div className="clinic-slot-results">{previewSlots.length ? previewSlots.map(slot => <span key={`${slot.startAt}-${slot.endAt}`}>{new Date(slot.startAt).toLocaleTimeString('vi-VN', {hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'})}–{new Date(slot.endAt).toLocaleTimeString('vi-VN', {hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'})} · {slot.roomCode || 'Chưa gán phòng'}</span>) : <small>Không có giờ đặt khả dụng cho dịch vụ và ngày đã chọn.</small>}</div>}
     </section>
@@ -189,6 +234,16 @@ export function DoctorScheduling({ request, doctorId, schedules, rooms, override
       <button disabled={busy}>Lưu thay đổi ca</button>
     </form></details>
     {notice && <p className="clinic-note" role="status">{notice}</p>}
+    <Modal
+      open={scheduleOverlap}
+      title="Ca làm việc bị trùng lịch"
+      centered
+      onCancel={() => setScheduleOverlap(false)}
+      footer={<Button type="primary" onClick={() => setScheduleOverlap(false)}>Đã hiểu</Button>}
+    >
+      <p>Ca làm việc chưa được lưu vì trùng thời gian với một ca định kỳ đã có của bác sĩ.</p>
+      <p>Vui lòng chọn giờ hoặc khoảng ngày khác, hoặc sửa ca hiện có trong danh sách ca định kỳ.</p>
+    </Modal>
     {cancelTarget && <div className="clinic-confirm-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCancelTarget(null); }}><div className="clinic-confirm" role="dialog" aria-modal="true" aria-label="Xác nhận hủy ca làm"><h2>{cancelTarget.type === 'schedule' ? 'Hủy lịch làm việc?' : 'Hủy ca bổ sung / nghỉ?'}</h2><p>Thay đổi này có thể ảnh hưởng đến giờ bệnh nhân được phép đặt lịch. Vui lòng ghi rõ lý do.</p><label>Lý do hủy<input autoFocus value={cancelReason} minLength={3} maxLength={500} onChange={event => setCancelReason(event.target.value)} placeholder="Nhập ít nhất 3 ký tự" /></label><div className="clinic-actions"><button type="button" className="clinic-secondary-button" onClick={() => setCancelTarget(null)}>Quay lại</button><button type="button" className="is-danger" disabled={busy || cancelReason.trim().length < 3} onClick={() => void confirmCancel()}>{busy ? 'Đang xử lý…' : 'Xác nhận hủy'}</button></div></div></div>}
   </div>;
 }

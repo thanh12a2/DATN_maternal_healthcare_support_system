@@ -24,7 +24,6 @@ import { PatientPregnancyGuidePage } from '../modules/patient/pages/PatientPregn
 import type { Role } from '../shared/components/navigation/PatientSidebar';
 
 import AdminWorkspacePage from '../modules/admin/AdminWorkspacePage';
-import { AdminLoginPage } from '../modules/admin/pages/AdminLoginPage';
 import { DoctorWorkspacePage } from '../modules/doctor/pages/DoctorWorkspacePage';
 import { ReceptionistWorkspacePage } from '../modules/receptionist/pages/ReceptionistWorkspacePage';
 import { NurseWorkspacePage } from '../modules/nurse/pages/NurseWorkspacePage';
@@ -33,6 +32,8 @@ import { VnpayReturnPage } from '../modules/receptionist/pages/VnpayReturnPage';
 import { ChatbotLauncher } from '../modules/patient/components/chatbot/ChatbotLauncher';
 
 const ClinicManagerWorkspacePage = lazy(() => import('../modules/clinic-manager/pages/ClinicManagerWorkspacePage').then(module => ({ default: module.ClinicManagerWorkspacePage })));
+const PatientMedicalRecordsPage = lazy(() => import('../modules/patient/pages/PatientMedicalRecordsPage').then(module => ({ default: module.PatientMedicalRecordsPage })));
+const PatientMedicationSchedulePage = lazy(() => import('../modules/patient/pages/PatientMedicationSchedulePage').then(module => ({ default: module.PatientMedicationSchedulePage })));
 const PredictionDemoPage = import.meta.env.DEV && import.meta.env.VITE_PREDICTION_DEMO === 'true'
   ? lazy(() => import('../modules/doctor/pages/PredictionDemoPage').then(module => ({ default: module.PredictionDemoPage })))
   : null;
@@ -120,7 +121,7 @@ function WorkspaceProtected({
       </main>
     );
   if (auth.status === 'anonymous')
-    return <Redirect to={role === 'ADMIN' ? '/admin/login' : '/dang-nhap'} />;
+    return <Redirect to="/dang-nhap" />;
   if (auth.user?.role !== role)
     return (
       <main className="app-loading">
@@ -163,10 +164,10 @@ function Routes() {
         Đang khôi phục phiên đăng nhập…
       </main>
     );
-  if (path === '/admin/login' || path === '/admin/dang-nhap')
-    return <AdminLoginPage />;
+  // Admin pages live under /workspace/admin; retired /admin/* pages are unavailable.
+  if (path.startsWith('/admin/')) return <NotFoundPage />;
   if (path === '/dang-nhap' || path === '/login')
-    return isAdminPort ? <AdminLoginPage /> : <AuthPage mode="login" />;
+    return <AuthPage mode="login" />;
   if (path === '/quen-mat-khau' || path === '/forgot-password')
     return <AuthPage mode="forgot" />;
   if (path === '/reset-password' || path === '/dat-lai-mat-khau')
@@ -218,12 +219,12 @@ function Routes() {
   if (isAdminPort && path === '/') {
     if (auth.status === 'authenticated' && auth.user?.role === 'ADMIN')
       return <Redirect to="/workspace/admin/overview" />;
-    return <AdminLoginPage />;
+    return <Redirect to="/dang-nhap" />;
   }
   if (path === '/admin') {
     if (auth.status === 'authenticated' && auth.user?.role === 'ADMIN')
       return <Redirect to="/workspace/admin/overview" />;
-    return <Redirect to="/admin/login" />;
+    return <Redirect to="/dang-nhap" />;
   }
   if (path === '/dang-ky') {
     if (auth.status === 'authenticated')
@@ -241,12 +242,7 @@ function Routes() {
   const workspaceMatch = path.match(/^\/workspace\/([^/]+)(?:\/.*)?$/);
   if (workspaceMatch) {
     const workspaceRole = workspaceMatch[1].toUpperCase();
-    if (auth.status === 'anonymous')
-      return (
-        <Redirect
-          to={workspaceRole === 'ADMIN' ? '/admin/login' : '/dang-nhap'}
-        />
-      );
+    if (auth.status === 'anonymous') return <Redirect to="/dang-nhap" />;
     if (
       !['DOCTOR', 'RECEPTIONIST', 'NURSE', 'CLINIC_MANAGER', 'ADMIN'].includes(
         workspaceRole,
@@ -302,6 +298,8 @@ function Routes() {
         <PatientProfilePage />
       </Protected>
     );
+  if (path === '/ho-so-kham' || path === '/lich-uong-thuoc')
+    return <Protected><PatientProfileRequired><Suspense fallback={<main className="app-loading" role="status">Đang mở hồ sơ sức khỏe…</main>}>{path === '/ho-so-kham' ? <PatientMedicalRecordsPage /> : <PatientMedicationSchedulePage />}</Suspense></PatientProfileRequired></Protected>;
   const serviceDetailMatch = rawPath.match(/^\/dich-vu\/([^/]+)$/i);
   if (serviceDetailMatch)
     return (

@@ -19,3 +19,4 @@ export * from './outbox/notification-relay';
 export * from './outbox/reception-work-relay';
 export * from './media/profile-image-storage';
 export * from './media/profile-image.module';
+export * from './prediction/preterm-model.client';

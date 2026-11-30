@@ -51,8 +51,23 @@ model PrescriptionItem {
   instruction String @db.VarChar(1000)
   sortOrder Int @default(0) @map("sort_order")
   prescription Prescription @relation(fields:[prescriptionId],references:[id],onDelete:Cascade)
+  patientSchedule PatientMedicationSchedule?
   @@index([prescriptionId,sortOrder])
   @@map("prescription_items")
+}
+model PatientMedicationSchedule {
+  id String @id @default(uuid()) @db.Uuid
+  patientId String @map("patient_id") @db.Uuid
+  prescriptionItemId String @unique @map("prescription_item_id") @db.Uuid
+  startDate DateTime @map("start_date") @db.Date
+  endDate DateTime @map("end_date") @db.Date
+  times String[]
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  prescriptionItem PrescriptionItem @relation(fields:[prescriptionItemId],references:[id],onDelete:Cascade,map:"patient_medication_schedules_item_fkey")
+  @@index([patientId,startDate,endDate])
+  @@map("patient_medication_schedules")
 }
 model PrescriptionOutbox {
   id String @id @default(uuid()) @db.Uuid

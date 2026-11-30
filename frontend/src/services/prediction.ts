@@ -84,6 +84,31 @@ export interface PredictionReport {
   clinicalObservations: Array<{ featureKeys: string[]; observation: string; review: string; sourceTitle: string; sourceUrl: string }>;
 }
 
+export interface PatientPretermReport {
+  version: string; referencePopulation: string; referenceMethod: string;
+  summary: PredictionReport['summary'];
+  fields: Array<Omit<PredictionReportField, 'effect' | 'reference'> & {
+    reference: {
+      median: number | null; iqr: number | null;
+      difference: number | null; scaledDistance: number | null;
+    } | null;
+  }>;
+  qualityFindings: PredictionReport['qualityFindings'];
+  clinicalObservations: PredictionReport['clinicalObservations'];
+}
+export interface SavedPretermAssessment { id: string; createdAt: string; inputValues: Record<string, number | null>; prediction: PretermPrediction }
+export interface EncounterPretermContext { enabled: boolean; encounterVersion: number; assessment: SavedPretermAssessment | null }
+const encounterPath = (id: string) => `/api/medical-records/encounters/${encodeURIComponent(id)}/preterm-assessment`;
+export async function getEncounterPretermContext(request: Requester, id: string) {
+  return (await request<{ data: EncounterPretermContext }>(encounterPath(id))).data;
+}
+export async function predictEncounterPreterm(request: Requester, id: string, expectedVersion: number, modelSha256: string, features: Record<string, number | null>, signal?: AbortSignal) {
+  return (await request<{ data: { assessment: SavedPretermAssessment; encounterVersion: number } }>(encounterPath(id), { method: 'POST', body: JSON.stringify({ expectedVersion, modelSha256, features }), signal })).data;
+}
+export async function getPatientPretermReport(request: Requester, id: string) {
+  return (await request<{ data: { assessment: { id: string; createdAt: string; report: PatientPretermReport } | null } }>(encounterPath(id))).data.assessment;
+}
+
 const base = '/api/doctors/me/preterm-prediction';
 
 export async function getPredictionModel(request: Requester) {

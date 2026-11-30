@@ -48,9 +48,13 @@ function assessmentTransition(signal: AbortSignal) {
 export function DoctorPretermPrediction({
   request,
   demoSamples,
+  initialValues,
+  runPrediction,
 }: {
   request: Requester;
   demoSamples?: PredictionDemoSample[];
+  initialValues?: Record<string, number | null>;
+  runPrediction?: (modelSha256: string, features: Record<string, number | null>, signal: AbortSignal) => Promise<PretermPrediction>;
 }) {
   const [model, setModel] = useState<PredictionModel | null>(null);
   const [entries, setEntries] = useState<Record<string, Entry>>({});
@@ -72,11 +76,17 @@ export function DoctorPretermPrediction({
       '(prefers-reduced-motion: reduce)',
     ).matches;
     const timer = window.setTimeout(
-      () =>
-        assessmentRef.current?.scrollIntoView?.({
+      () => {
+        const stage = assessmentRef.current;
+        // Reports can be several screens long; bring the score itself into view.
+        const target = result && !busy
+          ? stage?.querySelector<HTMLElement>('.preterm-score-visual') ?? stage
+          : stage;
+        target?.scrollIntoView?.({
           behavior: reduced ? 'auto' : 'smooth',
           block: 'center',
-        }),
+        });
+      },
       busy && !reduced ? 420 : 0,
     );
     return () => window.clearTimeout(timer);
@@ -98,7 +108,7 @@ export function DoctorPretermPrediction({
           Object.fromEntries(
             data.features.map((field) => [
               field.key,
-              { value: null, unknown: false },
+              { value: initialValues?.[field.key] ?? null, unknown: initialValues ? initialValues[field.key] === null : false },
             ]),
           ),
         );
@@ -167,7 +177,7 @@ export function DoctorPretermPrediction({
     setError('');
     try {
       const [prediction] = await Promise.all([
-        predictPreterm(request, model.modelSha256, values, controller.signal),
+        runPrediction ? runPrediction(model.modelSha256, values, controller.signal) : predictPreterm(request, model.modelSha256, values, controller.signal),
         assessmentTransition(controller.signal),
       ]);
       if (revision.current === currentRevision) setResult(prediction);
