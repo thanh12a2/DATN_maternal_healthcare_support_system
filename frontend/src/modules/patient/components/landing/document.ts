@@ -63,7 +63,14 @@ const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
 export function buildLandingDocument(data: LandingData) {
   const doc = new DOMParser().parseFromString(template, 'text/html');
   const style = doc.createElement('style');
-  style.textContent = [additions, surfaceStyles, journeyStyles, footerStyles].join('\n');
+  // The landing iframe scales its root font with viewport width; the shared
+  // footer must instead use the same root size as the surrounding application.
+  const footerRem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const landingFooterStyles = footerStyles.replace(
+    /(-?(?:\d+(?:\.\d+)?|\.\d+))rem\b/g,
+    (_, value: string) => `${Number(value) * footerRem}px`,
+  );
+  style.textContent = [additions, surfaceStyles, journeyStyles, landingFooterStyles].join('\n');
   doc.head.append(style);
   const heroVideo = doc.querySelector<HTMLVideoElement>('#hero .vv');
   if (heroVideo) {

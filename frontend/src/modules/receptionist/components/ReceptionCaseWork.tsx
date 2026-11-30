@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Modal, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Modal, Popconfirm, Space, Tag, Typography } from 'antd';
 import { useAuthSession } from '../../../app/AuthSessionProvider';
 import { getReceptionPatient } from '../../../services/operations';
 import { createWorkArrivalTracker } from './workArrivalTracker';
 
-export type Item = { id: string; caseCode: string; patientId: string; type: 'SCHEDULED' | 'WALK_IN'; appointmentId: string | null; arrivalAt: string; status: string; admissionStatus: string | null; queueTicketCode?: string | null; queueRoomCode?: string | null; claim: 'AVAILABLE' | 'MINE' | 'OTHER' };
+export type Item = { id: string; caseCode: string; patientId: string; type: 'SCHEDULED' | 'WALK_IN'; appointmentId: string | null; arrivalAt: string; status: string; admissionStatus: string | null; queueTicketCode?: string | null; queueRoomCode?: string | null; claim: 'AVAILABLE' | 'MINE' | 'OTHER'; isRead?: boolean };
 
-function CaseRow({ item, busy, action }: { item: Item; busy: string; action: (item: Item, operation: 'claim' | 'release' | 'open' | 'dismiss') => void }) {
+type Operation = 'claim' | 'release' | 'open' | 'dismiss';
+function CaseRow({ item, busy, action }: { item: Item; busy: string; action: (item: Item, operation: Operation) => void }) {
   const { request } = useAuthSession();
   const [name, setName] = useState('');
   const [appointmentCode, setAppointmentCode] = useState('');
@@ -17,7 +18,7 @@ function CaseRow({ item, busy, action }: { item: Item; busy: string; action: (it
     return () => { live = false; };
   }, [request, item.patientId, item.appointmentId]);
   return <article>
-    <Typography.Text strong>{name || 'Bệnh nhân'}</Typography.Text> <Tag color={item.claim === 'MINE' ? 'blue' : item.claim === 'OTHER' ? 'default' : 'green'}>{item.claim === 'MINE' ? 'Bạn đang xử lý' : item.claim === 'OTHER' ? 'Đã có người xử lý' : 'Chưa nhận'}</Tag>
+    <Typography.Text strong>{name || 'Bệnh nhân'}</Typography.Text> {!item.isRead && <Tag color="blue">Mới</Tag>} <Tag color={item.claim === 'MINE' ? 'blue' : item.claim === 'OTHER' ? 'default' : 'green'}>{item.claim === 'MINE' ? 'Bạn đang xử lý' : item.claim === 'OTHER' ? 'Đã có người xử lý' : 'Chưa nhận'}</Tag>
     <p>{item.caseCode} · {item.type === 'WALK_IN' ? 'Vãng lai' : 'Có lịch'}{appointmentCode ? ` · ${appointmentCode}` : ''}</p>
     <p>{status(item)} · Đến {new Date(item.arrivalAt).toLocaleString('vi-VN')}</p>
     {item.status === 'ADMITTED' && <p>Đã thanh toán hoặc đủ điều kiện tiếp nhận · {item.queueTicketCode ? `Số thứ tự ${item.queueTicketCode}` : 'Đã tạo lượt chờ'}{item.queueRoomCode ? ` · Phòng ${item.queueRoomCode}` : ''}</p>}
@@ -36,6 +37,9 @@ export function useReceptionCaseWork(onArrival: () => void, onOpenCase: (item: I
   const { request } = useAuthSession();
   const [items, setItems] = useState<Item[]>([]);
   const [available, setAvailable] = useState(0);
+  const [unread, setUnread] = useState(0);
+  const [hasHidden, setHasHidden] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [previous, setPrevious] = useState<(string | null)[]>([]);
@@ -47,11 +51,11 @@ export function useReceptionCaseWork(onArrival: () => void, onOpenCase: (item: I
   const load = useCallback(async () => {
     const current = ++sequence.current;
     try {
-      const response = await request<{ data: { items: Item[]; availableCount: number; nextCursor: string | null } }>(`/api/reception/work${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`);
+      const response = await request<{ data: { items: Item[]; availableCount: number; unreadCount: number; hasHidden: boolean; nextCursor: string | null } }>(`/api/reception/work${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`);
       if (current !== sequence.current) return;
       const data = response.data;
       if (arrivalTracker.current(cursor, data.items, data.availableCount)) onArrival();
-      setItems(data.items); setAvailable(data.availableCount); setNext(data.nextCursor); setError('');
+      setItems(data.items); setAvailable(data.availableCount); setUnread(data.unreadCount ?? data.availableCount); setHasHidden(Boolean(data.hasHidden)); setNext(data.nextCursor); setError('');
     } catch { if (current === sequence.current) setError('Không thể tải các case tiếp nhận.'); }
     finally { if (current === sequence.current) setLoading(false); }
   }, [request, cursor, onArrival]);
@@ -67,7 +71,7 @@ export function useReceptionCaseWork(onArrival: () => void, onOpenCase: (item: I
     window.addEventListener('reception-work-changed', changed);
     return () => { clearTimeout(timer); window.removeEventListener('reception-work-changed', changed); };
   }, [load]);
-  const action = async (item: Item, operation: 'claim' | 'release' | 'open' | 'dismiss') => {
+  const action = async (item: Item, operation: Operation) => {
     setBusy(item.id);
     try {
       if (operation === 'open') {
@@ -77,11 +81,21 @@ export function useReceptionCaseWork(onArrival: () => void, onOpenCase: (item: I
     } catch (e) { const message = e instanceof Error ? e.message : 'Không thể cập nhật công việc.'; await load(); setError(message); }
     finally { setBusy(''); }
   };
+  const bulkAction = async (operation: 'read-all' | 'hide-all' | 'restore-all') => {
+    setBulkBusy(true);
+    try {
+      await request(`/api/reception/work/${operation}`, { method: 'POST' });
+      setPrevious([]);
+      if (cursor) setCursor(null); else await load();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Không thể cập nhật thông báo.'); }
+    finally { setBulkBusy(false); }
+  };
   const panel = <div className="reception-reviews">
     <div className="reception-reviews-header"><div><strong>Tiếp nhận cần xử lý</strong><div>Case chờ bước tiếp theo hoặc cần thử lại</div></div><Button size="small" onClick={() => void load()}>Làm mới</Button></div>
+    <Space wrap><Button size="small" disabled={bulkBusy || loading || !unread} onClick={() => void bulkAction('read-all')}>Đánh dấu tất cả đã đọc</Button><Popconfirm title="Ẩn tất cả thông báo?" description="Case vẫn được giữ và có thể hiện lại. Cập nhật mới sẽ xuất hiện trở lại." okText="Ẩn tất cả" cancelText="Hủy" onConfirm={() => void bulkAction('hide-all')}><Button size="small" disabled={bulkBusy || loading || items.length === 0}>Xóa tất cả</Button></Popconfirm>{hasHidden && <Button size="small" disabled={bulkBusy} onClick={() => void bulkAction('restore-all')}>Hiện lại công việc đã ẩn</Button>}</Space>
     {error && <Alert type="error" showIcon message={error} />}
     {loading ? <p>Đang tải công việc…</p> : items.length === 0 ? <p>Không có case tiếp nhận cần xử lý.</p> : items.map(item => <CaseRow key={item.id} item={item} busy={busy} action={(row, operation) => void action(row, operation)} />)}
     {(next || previous.length > 0) && <Space><Button size="small" disabled={!previous.length} onClick={() => { const pages = [...previous]; setCursor(pages.pop() ?? null); setPrevious(pages); }}>Trang trước</Button><Button size="small" disabled={!next} onClick={() => { setPrevious([...previous, cursor]); setCursor(next); }}>Trang tiếp</Button></Space>}
   </div>;
-  return { available, panel };
+  return { available, unread, panel };
 }

@@ -388,6 +388,14 @@ export const PatientPregnancyGuidePage: React.FC = () => {
   const [selectedWeek, setSelectedWeek] = useState<number>(12);
   const [activeMilestone, setActiveMilestone] = useState(0);
   const [visibleTrimester, setVisibleTrimester] = useState(1);
+  const [footerVisible, setFooterVisible] = useState(false);
+  useEffect(() => {
+    const footer = document.querySelector<HTMLElement>('.pregnancy-guide-page .ta-footer');
+    if (!footer || !window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(([entry]) => setFooterVisible(entry.isIntersecting));
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     const match = MILESTONES.findIndex((item) => selectedWeek >= item.startWeek && selectedWeek <= item.endWeek);
     if (match !== -1) setActiveMilestone(match);
@@ -1719,7 +1727,7 @@ export const PatientPregnancyGuidePage: React.FC = () => {
       {/* ====================================================================
           B1 / B8. DẢI CỐ ĐỊNH DƯỚI ĐÁY MÀN HÌNH (STICKY EMERGENCY PILL)
           ==================================================================== */}
-      <div
+      {!footerVisible && <div
         className="pg-floating-bar"
         role="complementary"
         aria-label="Thanh cấp cứu nhanh"
@@ -1739,7 +1747,7 @@ export const PatientPregnancyGuidePage: React.FC = () => {
           <PhoneCallIcon />
           <span>1900 6868</span>
         </a>
-      </div>
+      </div>}
 
       <PublicPortalFooter />
       <ChatbotLauncher />

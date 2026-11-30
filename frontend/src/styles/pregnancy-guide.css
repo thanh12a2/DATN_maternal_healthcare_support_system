@@ -54,23 +54,6 @@
   position: relative;
 }
 
-/* Reserve space for the fixed emergency bar within the footer background. */
-.pregnancy-guide-page .ta-footer {
-  padding-bottom: calc(1.6rem + 90px);
-}
-
-@media (max-width: 991px) {
-  .pregnancy-guide-page .ta-footer {
-    padding-bottom: calc(1.4rem + 90px);
-  }
-}
-
-@media (max-width: 600px) {
-  .pregnancy-guide-page .ta-footer {
-    padding-bottom: calc(1.25rem + 90px);
-  }
-}
-
 /* ==========================================================================
    1. HERO SECTION (A1)
    ========================================================================== */

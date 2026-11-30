@@ -22,7 +22,7 @@ export function ReceptionWorkBell({ onOpenCase = () => undefined }: { onOpenCase
   return <>
     <span className="reception-reviews-sr" aria-live="polite">{arrival > 0 ? 'Có thông tin tiếp nhận mới.' : ''}</span>
     <Popover trigger="click" open={open} onOpenChange={setOpen} content={cases.panel} placement="bottomRight">
-      <Badge count={cases.available} overflowCount={99}><Button key={arrival} className={arrival ? 'reception-review-arrival' : ''} aria-label={`Công việc tiếp nhận, ${cases.available} cần chú ý`} icon={<BellOutlined />} /></Badge>
+      <Badge count={cases.unread} overflowCount={99}><Button key={arrival} className={arrival ? 'reception-review-arrival' : ''} aria-label={`Công việc tiếp nhận, ${cases.unread} chưa đọc`} icon={<BellOutlined />} /></Badge>
     </Popover>
   </>;
 }

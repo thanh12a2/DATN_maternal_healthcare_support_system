@@ -51,6 +51,7 @@ model Notification {
   resourceType       String?              @map("resource_type") @db.VarChar(50)
   resourceId         String?              @map("resource_id") @db.Uuid
   readAt             DateTime?            @map("read_at") @db.Timestamptz(6)
+  deletedAt          DateTime?            @map("deleted_at") @db.Timestamptz(6)
   createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   deliveries         DeliveryAttempt[]
   pushJobs           MobilePushJob[]

@@ -1394,15 +1394,34 @@ body > nav > #patient-actions { order: 2; margin-left: 0; }
   border: 1px solid rgba(255, 255, 255, 0.15) !important;
 }
 
+.ag-l {
+  top: 3.5rem;
+  align-items: flex-end;
+}
+
+.ag-t {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.ag-p.on .ag-t { pointer-events: auto; }
+
 .ag-t h3 {
   font-size: 2.2rem !important;
   font-weight: 850 !important;
+  line-height: 1.08;
   letter-spacing: -0.015em !important;
   text-shadow: 0 2px 16px rgba(0, 0, 0, 0.7) !important;
 }
 
 .ag-t small {
   font-size: 1.15rem !important;
+  white-space: normal;
+  line-height: 1.4;
   opacity: 0.95 !important;
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8) !important;
 }

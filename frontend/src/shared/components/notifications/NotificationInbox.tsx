@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Popconfirm } from 'antd';
 import { useAuthSession } from '../../../app/AuthSessionProvider';
 import { navigate } from '../../../app/navigation';
 import '../../../styles/notification-inbox.css';
@@ -31,6 +32,15 @@ export function NotificationInbox() {
     catch { setError('Không thể cập nhật trạng thái. Vui lòng thử lại.'); }
     finally { setBusy(false); }
   };
+  const deleteAll = async () => {
+    setBusy(true); setError('');
+    try {
+      await request('/api/notifications/in-app/delete-all', { method: 'POST' });
+      if (page !== 1) setPage(1); else await load();
+      window.dispatchEvent(new Event('notifications:updated'));
+    } catch { setError('Không thể xóa thông báo. Vui lòng thử lại.'); }
+    finally { setBusy(false); }
+  };
   const open = async (item: Notice) => {
     if (!item.readAt) await read(item.id);
     if (item.resourceType === 'appointment') navigate(user?.role === 'DOCTOR' ? '/workspace/doctor/appointments' : '/lich-hen');
@@ -39,7 +49,7 @@ export function NotificationInbox() {
     if (item.resourceType === 'queue' && user?.role === 'DOCTOR') navigate('/workspace/doctor/appointments');
   };
   return <section className="notification-inbox" aria-label="Thông báo">
-    <header><div><h2>Thông báo</h2><p>Các cập nhật mới từ phòng khám.</p></div><button type="button" disabled={busy || !unread} onClick={() => void read()}>Đánh dấu tất cả đã đọc</button></header>
+    <header><div><h2>Thông báo</h2><p>Các cập nhật mới từ phòng khám.</p></div><div className="notification-inbox-actions"><button type="button" disabled={busy || loading || !unread} onClick={() => void read()}>Đánh dấu tất cả đã đọc</button><Popconfirm title="Xóa tất cả thông báo?" description="Thao tác áp dụng cho mọi trang trong hộp thư của bạn." okText="Xóa tất cả" cancelText="Hủy" onConfirm={() => void deleteAll()}><button type="button" disabled={busy || loading || !data?.total}>Xóa tất cả</button></Popconfirm></div></header>
     {error && <div role="alert">{error} <button type="button" onClick={() => void load()}>Thử lại</button></div>}
     {loading ? <p role="status">Đang tải thông báo...</p> : data?.items.length ? <div>{data.items.map(item => <article key={item.id} className={item.readAt ? '' : 'is-unread'}><div><strong>{item.title}{!item.readAt && <span> Mới</span>}</strong><p>{item.body}</p><small>{new Date(item.createdAt).toLocaleString('vi-VN')}</small></div><button type="button" disabled={busy} onClick={() => void open(item)}>{item.resourceType === 'appointment' ? 'Xem lịch hẹn' : item.resourceType === 'consultation' ? 'Xem tư vấn' : item.resourceType === 'queue' ? 'Xem lịch hẹn' : item.readAt ? 'Đã đọc' : 'Đánh dấu đã đọc'}</button></article>)}</div> : !error && <p>Chưa có thông báo. Các cập nhật sẽ xuất hiện tại đây.</p>}
     {data && data.total > data.pageSize && <nav aria-label="Trang thông báo"><button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Trang trước</button><span>Trang {page}</span><button type="button" disabled={page * data.pageSize >= data.total} onClick={() => setPage(page + 1)}>Trang sau</button></nav>}

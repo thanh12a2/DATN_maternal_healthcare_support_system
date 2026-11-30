@@ -202,8 +202,8 @@ section{position:relative}
 <section id="bs" class="sec"><p class="eb" data-r>Đội ngũ bác sĩ</p>
 <h2 class="h" data-r="c" data-fw>Gặp gỡ <span class="alt">bác sĩ</span></h2>
 <p class="p" data-r>Đội ngũ bác sĩ giàu kinh nghiệm, luôn dành thời gian lắng nghe và đồng hành cùng từng gia đình.</p>
-<div class="row" id="row" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Đội ngũ bác sĩ" data-lenis-prevent-wheel><div class="cap" aria-live="polite"><b></b><small></small><em></em></div></div>
-<p class="p" style="font-size:.95rem;opacity:.55;margin-top:1rem">Kéo hoặc cuộn để xem · Bấm vào thẻ để xem hồ sơ bác sĩ · Lướt đi để quay lại dải thẻ</p></section>
+<div class="row" id="row" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Đội ngũ bác sĩ"><div class="cap" aria-live="polite"><b></b><small></small><em></em></div></div>
+<p class="p" style="font-size:.95rem;opacity:.55;margin-top:1rem">Kéo để xem · Bấm vào thẻ để xem hồ sơ bác sĩ · Lướt đi để quay lại dải thẻ</p></section>
 <section id="why" class="sec" data-reveal-on-view><p class="eb" data-r>Vì sao chọn Tâm An</p>
 <h2 class="h" data-r="c" data-fw>Chăm sóc <span class="alt">đủ đầy</span></h2>
 <p class="p" data-r>Bốn điều làm nên sự an tâm của các mẹ bầu khi chọn Tâm An đồng hành suốt thai kỳ và hành trình đón bé.</p>
@@ -212,11 +212,6 @@ section{position:relative}
 <h2 class="h" data-r="c" data-fw>Hành trình <span class="alt">thai sản</span></h2>
 <p class="p" data-r>6 mốc khám quan trọng mà mẹ bầu nào cũng cần biết, từ lần khám đầu tiên đến ngày chuẩn bị đón bé. Kéo ngang để xoay vòng ảnh, kéo dọc để nghiêng và bấm vào ảnh để xem mốc khám.</p>
 <div class="journey" id="cyl" role="region" aria-roledescription="bộ sưu tập ảnh" aria-label="Các mốc khám thai">
-  <div class="journey-controls">
-    <button type="button" class="journey-prev" aria-label="Mốc trước">←</button>
-    <button type="button" class="journey-caption" aria-expanded="false" aria-controls="journey-info"><small></small><strong></strong><span>Xem mốc khám ↗</span></button>
-    <button type="button" class="journey-next" aria-label="Mốc tiếp theo">→</button>
-  </div>
   <div class="journey-stage" tabindex="0" aria-label="Dùng phím trái, phải để xoay, lên, xuống để nghiêng. Nhấn Enter để xem mốc khám.">
     <div class="journey-scene" aria-hidden="true"></div>
     <div class="journey-marker" aria-hidden="true"></div>
@@ -230,6 +225,11 @@ section{position:relative}
         <div id="journey-info" class="journey-copy"></div>
       </div>
     </div>
+  </div>
+  <div class="journey-controls">
+    <button type="button" class="journey-prev" aria-label="Mốc trước">←</button>
+    <button type="button" class="journey-caption" aria-expanded="false" aria-controls="journey-info"><small></small><strong></strong><span>Xem mốc khám ↗</span></button>
+    <button type="button" class="journey-next" aria-label="Mốc tiếp theo">→</button>
   </div>
   <div class="journey-entries" hidden>
     <article>
@@ -325,7 +325,7 @@ function line(box,always){var s=document.createElementNS('http://www.w3.org/2000
 function underlines(){qa('[data-dl]').forEach(function(a){var b=document.createElement('span');b.className='ub';a.style.position='relative';a.appendChild(b);var tw;a.addEventListener('mouseenter',function(){tw=line(b)});a.addEventListener('mouseleave',function(){var p=b.querySelector('path');if(!p)return;(tw&&tw.isActive()?tw.then(function(){return 1}):Promise.resolve()).then(function(){gsap.to(p,{drawSVG:'100% 100%',duration:.5,ease:'power2.inOut',onComplete:function(){b.innerHTML=''}})})})})}
 
 /* doctor row (flex carousel lite) */
-function row(){var el=q('#row'),Dn=[['BS. Nguyễn Lan Anh','Sản phụ khoa'],['BS. Trần Minh Đức','Siêu âm thai'],['BS. Lê Thu Hà','Sơ sinh'],['BS. Phạm Quốc Bảo','Hỗ trợ sinh sản'],['BS. Hoàng Ngọc Mai','Dinh dưỡng thai kỳ'],['BS. Vũ Thanh Tùng','Gây mê hồi sức']],N=6,G=12,cw,ch,W,L,pos=0,goal=0,dr=0,mv=0,px=0,pp=0,op=-1,fo=0,ix=-1,wt,cb=el.querySelector('.cap b'),cs2=el.querySelector('.cap small'),ce=el.querySelector('.cap em');
+function row(){var el=q('#row'),Dn=[['BS. Nguyễn Lan Anh','Sản phụ khoa'],['BS. Trần Minh Đức','Siêu âm thai'],['BS. Lê Thu Hà','Sơ sinh'],['BS. Phạm Quốc Bảo','Hỗ trợ sinh sản'],['BS. Hoàng Ngọc Mai','Dinh dưỡng thai kỳ'],['BS. Vũ Thanh Tùng','Gây mê hồi sức']],N=6,G=12,cw,ch,W,L,pos=0,goal=0,dr=0,mv=0,px=0,pp=0,op=-1,fo=0,ix=-1,cb=el.querySelector('.cap b'),cs2=el.querySelector('.cap small'),ce=el.querySelector('.cap em');
  function wrp(v){return(((v+L/2)%L)+L)%L-L/2}
  var cs=Dn.map(function(d,i){var c=document.createElement('div');c.className='dc';c.innerHTML='<svg viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="d'+i+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+P[i][0]+'"/><stop offset="1" stop-color="'+P[i][1]+'"/></linearGradient></defs><rect width="600" height="800" fill="url(#d'+i+')"/><circle cx="300" cy="300" r="105" fill="#fff" opacity=".6"/><path d="M90 800c0-190 95-290 210-290s210 100 210 290z" fill="#fff" opacity=".5"/></svg>';el.insertBefore(c,el.firstChild);return c});
  var DI=[{y:18,e:'Bác sĩ chuyên khoa II, Đại học Y Hà Nội',b:'Hơn mười tám năm theo dõi thai kỳ và đỡ sinh. Bác sĩ Lan Anh tin rằng mỗi mẹ bầu cần được lắng nghe và giải thích cặn kẽ trước khi nhận bất kỳ chỉ định nào.',s:['Theo dõi thai kỳ nguy cơ cao','Tư vấn tiền sản và kế hoạch sinh','Chăm sóc hậu sản'],t:'Lịch khám: Thứ 2, 4, 6 · 8:00 – 12:00'},
@@ -360,7 +360,6 @@ function row(){var el=q('#row'),Dn=[['BS. Nguyễn Lan Anh','Sản phụ khoa'],
  el.addEventListener('pointerup',function(e){if(!dr)return;dr=0;if(mv){goal=snp(pos);return}
   if(op>=0){op=-1;return}var x=lx(e)-W/2;for(var i=0;i<N;i++){var r=wrp(cen(i)-pos);if(Math.abs(x-r)<cw/2){if(i===nr(pos)&&Math.abs(goal-pos)<2)op=i;else goal=snp(pos+x);break}}});
  el.addEventListener('pointercancel',function(){if(dr){dr=0;goal=snp(pos)}});
- el.addEventListener('wheel',function(e){if(e.ctrlKey)return;e.preventDefault();e.stopPropagation();op=-1;var d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;goal+=Math.max(-120,Math.min(120,d))*1.25;clearTimeout(wt);wt=setTimeout(function(){goal=snp(goal)},150)},{passive:false});
  el.addEventListener('keydown',function(e){var k=e.key;if(k==='ArrowRight'){op=-1;goal=snp(goal)+cw+G}else if(k==='ArrowLeft'){op=-1;goal=snp(goal)-cw-G}else if(k==='Escape'||k==='Enter'||k===' '){op=op>=0?-1:nr(pos)}else return;e.preventDefault()});
  var lp=0;
  gsap.ticker.add(function(t,d){d=Math.min(d/1000,.05)||.016;if(!dr)pos+=(goal-pos)*(1-Math.exp(-d*9));
@@ -420,7 +419,7 @@ function acc(){var el=q('#ag'),ps=qa('#ag .ag-p'),n=ps.length,r=.52,gr=(r*(n-1))
  ps.forEach(function(p,i){gsap.set(p.querySelector('.ag-m'),{'--g':1});
   p.addEventListener('mouseenter',function(){if(fine&&act!==i){act=i;lay(1)}});
   p.addEventListener('focus',function(){if(act!==i){act=i;lay(1)}});
-  p.addEventListener('click',function(){if(act!==i){act=i;lay(1)}else{var t=q('#bs');lenis?lenis.scrollTo(t,{duration:1.4}):t.scrollIntoView({behavior:reduce?'auto':'smooth'})}});
+  p.addEventListener('click',function(e){if(e.target.closest('a'))return;if(act!==i){act=i;lay(1)}else{var t=q('#bs');lenis?lenis.scrollTo(t,{duration:1.4}):t.scrollIntoView({behavior:reduce?'auto':'smooth'})}});
   p.addEventListener('keydown',function(e){var k=e.key,j=-1;if(k==='ArrowRight'||k==='ArrowDown')j=(i+1)%n;else if(k==='ArrowLeft'||k==='ArrowUp')j=(i-1+n)%n;else return;e.preventDefault();ps[j].focus()})});
  ms();lay(0);new ResizeObserver(function(){ms();lay(0)}).observe(el);
  if(!reduce)gsap.from(el,{autoAlpha:0,y:80,duration:1.2,ease:'expo.out',scrollTrigger:{trigger:el,start:'top 85%',once:true}})}

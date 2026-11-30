@@ -109,7 +109,12 @@ export class NotificationController {
   @UseGuards(PublicJwtGuard) @Post('notifications/in-app/read-all') readAll(
     @CurrentAuth() auth: PublicAuthContext,
   ) {
-    return this.inbox.readAll(auth.userId);
+    return this.inbox.readAll(auth.userId, auth.role);
+  }
+  @UseGuards(PublicJwtGuard) @Post('notifications/in-app/delete-all') deleteAll(
+    @CurrentAuth() auth: PublicAuthContext,
+  ) {
+    return this.inbox.deleteAll(auth.userId, auth.role);
   }
   @UseGuards(PublicJwtGuard) @Post('notifications/in-app/:id/read') read(
     @CurrentAuth() auth: PublicAuthContext,

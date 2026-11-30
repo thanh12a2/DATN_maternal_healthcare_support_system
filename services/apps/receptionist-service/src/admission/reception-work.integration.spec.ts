@@ -15,6 +15,31 @@ const enabled = process.env.RECEPTION_WORK_INTEGRATION === '1';
   });
   afterAll(async () => { await db?.$disconnect(); });
 
+  it('leaves manual review cases in the database without listing them as reception notices', async () => {
+    const owner = { userId: randomUUID(), role: 'RECEPTIONIST' } as any;
+    const item = await db.receptionCase.create({ data: { appointmentId: randomUUID(), patientId: randomUUID(), status: 'MANUAL_REVIEW', arrivalAt: new Date(), openedByAccountId: owner.userId, lastHandledByAccountId: owner.userId } });
+    const work = new ReceptionWorkService(db as any);
+    expect((await work.list(owner)).items.find(row => row.id === item.id)).toBeUndefined();
+    expect((await db.receptionCase.findUniqueOrThrow({ where: { id: item.id } })).status).toBe('MANUAL_REVIEW');
+  });
+
+  it('marks and hides notices per account without deleting the case, and restores them', async () => {
+    const owner = { userId: randomUUID(), role: 'RECEPTIONIST' } as any;
+    const other = { userId: randomUUID(), role: 'RECEPTIONIST' } as any;
+    const item = await db.receptionCase.create({ data: { appointmentId: randomUUID(), patientId: randomUUID(), arrivalAt: new Date(), openedByAccountId: owner.userId, lastHandledByAccountId: owner.userId } });
+    const work = new ReceptionWorkService(db as any);
+    await work.updateInbox(owner, 'read');
+    expect((await work.list(owner)).items.find(row => row.id === item.id)?.isRead).toBe(true);
+    await work.updateInbox(owner, 'hide');
+    expect((await work.list(owner)).items.find(row => row.id === item.id)).toBeUndefined();
+    expect((await work.list(other)).items.find(row => row.id === item.id)).toBeDefined();
+    expect(await db.receptionCase.findUnique({ where: { id: item.id } })).not.toBeNull();
+    await db.admission.create({ data: { receptionCaseId: item.id, updatedAt: new Date(Date.now() + 1000) } });
+    expect((await work.list(owner)).items.find(row => row.id === item.id)).toBeDefined();
+    await work.updateInbox(owner, 'restore');
+    expect((await work.list(owner)).items.find(row => row.id === item.id)).toBeDefined();
+  });
+
   it('keeps a claim after its old expiry until the owner releases it', async () => {
     const item = await db.receptionCase.create({ data: { appointmentId: randomUUID(), patientId: randomUUID(), arrivalAt: new Date(), openedByAccountId: alice.userId, lastHandledByAccountId: alice.userId, workClaimedBy: alice.userId, workClaimExpiresAt: new Date(0) } });
     const work = new ReceptionWorkService(db as any);
