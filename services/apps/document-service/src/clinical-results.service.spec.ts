@@ -20,6 +20,7 @@ describe('ClinicalResultsService', () => {
     db as any,
     { get: jest.fn() } as any,
     grpc as any,
+    { assertPatient: jest.fn(), encounterSummary: jest.fn() } as any,
   );
   const pdf = Buffer.from('%PDF-1.4 example');
   beforeEach(() => {

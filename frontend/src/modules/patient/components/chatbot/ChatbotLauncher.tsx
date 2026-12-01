@@ -22,7 +22,7 @@ function ChatBubbleIcon() {
 }
 
 export function ChatbotLauncher() {
-  const { user } = useAuthSession();
+  const { user, accessToken, refreshAccessToken } = useAuthSession();
   const [open, setOpen] = useState(false);
   const toggle = useCallback(() => setOpen((prev) => !prev), []);
   const close = useCallback(() => {
@@ -38,7 +38,8 @@ export function ChatbotLauncher() {
           type="button"
           className="patient-chatbot-circle-btn"
           aria-label="Trợ lý ảo hỏi đáp nhanh"
-          aria-expanded={false}
+          aria-expanded={open}
+          aria-controls="chatbot-widget-dialog"
           onClick={toggle}
         >
           <span className="chatbot-icon-wrap" aria-hidden="true">
@@ -49,7 +50,14 @@ export function ChatbotLauncher() {
           </span>
         </button>
       )}
-      <ChatbotWidget key={user?.userId ?? 'anonymous'} open={open} onClose={close} />
+      <ChatbotWidget
+        key={user?.userId ?? 'anonymous'}
+        open={open}
+        onClose={close}
+        userId={user?.userId ?? null}
+        accessToken={accessToken}
+        refreshAccessToken={refreshAccessToken}
+      />
     </>
   );
 }

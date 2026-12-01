@@ -6,7 +6,11 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { GrpcClientFactory, type PublicAuthContext } from '@platform';
+import {
+  ClinicalDoctorAccess,
+  GrpcClientFactory,
+  type PublicAuthContext,
+} from '@platform';
 import { createHash, randomUUID } from 'node:crypto';
 import { DocumentPrismaService } from './database/prisma.service';
 
@@ -21,6 +25,7 @@ export class ClinicalResultsService {
     private readonly db: DocumentPrismaService,
     private readonly config: ConfigService,
     private readonly grpc: GrpcClientFactory,
+    private readonly clinicalAccess: ClinicalDoctorAccess,
   ) {}
 
   async filesForEmail(encounterId: string, patientId: string, cutoff: Date) {
@@ -75,9 +80,17 @@ export class ClinicalResultsService {
     auth: PublicAuthContext,
     write = false,
   ) {
-    if (auth.role !== 'DOCTOR') throw new ForbiddenException('DOCTOR_REQUIRED');
     if (!UUID.test(encounterId))
       throw new BadRequestException('INVALID_ENCOUNTER_ID');
+    if (auth.role === 'PATIENT') {
+      if (write) throw new ForbiddenException('DOCTOR_REQUIRED');
+      const patientId = await this.clinicalAccess.assertPatient(auth);
+      const encounter = await this.clinicalAccess.encounterSummary(encounterId);
+      if (encounter.patientId !== patientId)
+        throw new ForbiddenException('PATIENT_MISMATCH');
+      return encounter;
+    }
+    if (auth.role !== 'DOCTOR') throw new ForbiddenException('DOCTOR_REQUIRED');
     try {
       const context = {
         requestId: randomUUID(),

@@ -1,17 +1,66 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ChatbotMessage } from '../../../../services/chatbot';
-import { sendChatMessage } from '../../../../services/chatbot';
+import ReactMarkdown, { type Components } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import type { ChatbotMessage, ChatSessionHandle } from '../../../../services/chatbot';
+import { ChatbotRequestError, readChatSession, revokeChatSession, saveChatSession, sendChatMessage } from '../../../../services/chatbot';
 import '../../../../styles/chatbot-widget.css';
 
 interface ChatbotWidgetProps {
   open: boolean;
   onClose: () => void;
+  userId?: string | null;
+  accessToken?: string | null;
+  refreshAccessToken?: () => Promise<string | null>;
 }
 
 let msgIdCounter = 0;
 function newId() {
   return `msg-${++msgIdCounter}`;
 }
+
+function responseStateLabel(type?: ChatbotMessage['responseType'], safetyLevel?: string | null): string | null {
+  switch (type) {
+    case 'safety_alert': return safetyLevel === 'emergency' ? 'Cảnh báo khẩn cấp' : 'Cảnh báo an toàn';
+    case 'clarification': return 'Cần bạn làm rõ';
+    case 'retrieval_empty': return 'Chưa tìm thấy tài liệu phù hợp';
+    case 'below_threshold': return 'Tài liệu chưa đủ căn cứ';
+    case 'incomplete_evidence': return 'Câu trả lời chưa hoàn tất';
+    case 'missing_context': return 'Không có ngữ cảnh để trả lời';
+    case 'generator_refusal': return 'Trợ lý chưa thể trả lời';
+    case 'out_of_scope': return 'Câu hỏi nằm ngoài phạm vi hỗ trợ';
+    case 'service_error': return 'Trợ lý đang gặp sự cố';
+    default: return null;
+  }
+}
+
+function safeMarkdownUrl(value: string): string {
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function removeCitationMarkers(text: string): string {
+  return text
+    .replace(/[ \t]*\[\d+\]/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+const markdownComponents: Components = {
+  a: ({ href, children }) => href
+    ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
+    : <>{children}</>,
+  img: () => null,
+  table: ({ children }) => (
+    <div className="chatbot-markdown-table-wrap" role="region" aria-label="Bảng trong câu trả lời" tabIndex={0}>
+      <table>{children}</table>
+    </div>
+  ),
+};
 
 const GREETING: ChatbotMessage = {
   id: 'greeting',
@@ -20,14 +69,19 @@ const GREETING: ChatbotMessage = {
   timestamp: new Date(),
 };
 
-export function ChatbotWidget({ open, onClose }: ChatbotWidgetProps) {
+export function ChatbotWidget({ open, onClose, userId = null, accessToken = null, refreshAccessToken }: ChatbotWidgetProps) {
   const [messages, setMessages] = useState<ChatbotMessage[]>([GREETING]);
+  const [chatSession, setChatSession] = useState<ChatSessionHandle | null>(() => readChatSession(userId));
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryAvailable, setRetryAvailable] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const widgetRef = useRef<HTMLDivElement>(null);
+  const requestControllerRef = useRef<AbortController | null>(null);
+  const conversationEpochRef = useRef(0);
+  const lastUserMessageRef = useRef('');
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -47,47 +101,110 @@ export function ChatbotWidget({ open, onClose }: ChatbotWidgetProps) {
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !widgetRef.current) return;
+      const focusable = [...widgetRef.current.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+      )].filter((element) => element.getClientRects().length > 0);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !widgetRef.current.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !widgetRef.current.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [open, onClose]);
 
-  const handleSend = useCallback(async () => {
-    const trimmed = input.trim();
+  const submitMessage = useCallback(async (message: string, retry = false) => {
+    const trimmed = message.trim();
     if (!trimmed || loading) return;
 
-    const userMsg: ChatbotMessage = {
-      id: newId(),
-      role: 'user',
-      text: trimmed,
-      timestamp: new Date(),
-    };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput('');
+    if (!retry) {
+      const userMsg: ChatbotMessage = {
+        id: newId(),
+        role: 'user',
+        text: trimmed,
+        timestamp: new Date(),
+      };
+      lastUserMessageRef.current = trimmed;
+      setMessages((prev) => [...prev, userMsg]);
+      setInput('');
+    }
     setError(null);
+    setRetryAvailable(false);
     setLoading(true);
+    const requestEpoch = conversationEpochRef.current;
+    const controller = new AbortController();
+    requestControllerRef.current = controller;
+    const activeSession = chatSession ?? {
+      conversationId: globalThis.crypto.randomUUID(),
+      ...(accessToken ? {} : { guestSessionToken: globalThis.crypto.randomUUID() }),
+    };
+    if (!chatSession) {
+      setChatSession(activeSession);
+      saveChatSession(userId, activeSession);
+    }
 
     try {
-      const response = await sendChatMessage(trimmed);
+      const response = await sendChatMessage(trimmed, {
+        accessToken,
+        refreshAccessToken,
+        session: activeSession,
+        signal: controller.signal,
+      });
+      if (requestEpoch !== conversationEpochRef.current) return;
+      const nextSession: ChatSessionHandle = {
+        conversationId: response.conversation_id ?? activeSession.conversationId,
+        guestSessionToken: activeSession.guestSessionToken ?? response.guest_session_token,
+      };
+      setChatSession(nextSession);
+      saveChatSession(userId, nextSession);
       const botMsg: ChatbotMessage = {
         id: newId(),
         role: 'assistant',
-        text: response.insufficient_evidence
-          ? 'Không tìm thấy thông tin phù hợp trong cơ sở dữ liệu của chúng tôi. Bạn có thể thử đặt câu hỏi theo cách khác hoặc liên hệ trực tiếp với phòng khám.'
-          : response.answer,
+        text: response.answer,
         insufficient: response.insufficient_evidence,
+        responseType: response.response_type,
+        safetyLevel: response.safety_level,
+        requestId: response.request_id,
+        citations: response.citations,
+        sources: response.sources,
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, botMsg]);
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : 'Có lỗi xảy ra. Vui lòng thử lại.';
+      if (requestEpoch !== conversationEpochRef.current || controller.signal.aborted) return;
+      const msg = err instanceof ChatbotRequestError && err.requestId
+        ? `${err.message} (M\u00e3 y\u00eau c\u1ea7u: ${err.requestId})`
+        : err instanceof Error ? err.message : 'Có lỗi xảy ra. Vui lòng thử lại.';
       setError(msg);
+      setRetryAvailable(true);
     } finally {
-      setLoading(false);
+      if (requestEpoch === conversationEpochRef.current) setLoading(false);
+      if (requestControllerRef.current === controller) requestControllerRef.current = null;
     }
-  }, [input, loading]);
+  }, [loading, chatSession, userId, accessToken, refreshAccessToken]);
+
+  const handleSend = useCallback(() => { void submitMessage(input); }, [input, submitMessage]);
+
+  const handleRetry = useCallback(() => {
+    if (lastUserMessageRef.current) void submitMessage(lastUserMessageRef.current, true);
+  }, [submitMessage]);
+
+  const handleStop = useCallback(() => {
+    requestControllerRef.current?.abort();
+    setLoading(false);
+  }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -97,9 +214,17 @@ export function ChatbotWidget({ open, onClose }: ChatbotWidgetProps) {
   };
 
   const handleClear = () => {
+    conversationEpochRef.current += 1;
+    requestControllerRef.current?.abort();
+    requestControllerRef.current = null;
+    void revokeChatSession(userId, accessToken);
+    setChatSession(null);
+    setLoading(false);
     setMessages([GREETING]);
     setError(null);
+    setRetryAvailable(false);
     setInput('');
+    lastUserMessageRef.current = '';
   };
 
   if (!open) return null;
@@ -109,9 +234,12 @@ export function ChatbotWidget({ open, onClose }: ChatbotWidgetProps) {
   return (
     <div
       className="chatbot-widget"
+      id="chatbot-widget-dialog"
       role="dialog"
       aria-label="Trợ lý ảo chăm sóc sức khỏe"
       aria-modal="true"
+      aria-describedby="chatbot-widget-disclaimer"
+      aria-busy={loading}
       ref={widgetRef}
     >
       {/* Header */}
@@ -205,20 +333,34 @@ export function ChatbotWidget({ open, onClose }: ChatbotWidgetProps) {
               className={`chatbot-msg-bubble ${msg.insufficient ? 'chatbot-msg-bubble--warn' : ''}`}
             >
               {msg.insufficient && (
-                <span className="chatbot-msg-warn-icon" aria-hidden="true">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  >
+                <span className="chatbot-msg-warn-icon" role="note">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                     <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
-                    <line x1="12" y1="9" x2="12" y2="13" />
-                    <line x1="12" y1="17" x2="12.01" y2="17" />
+                    <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
                   </svg>
+                  Tài liệu có thể chưa đủ căn cứ cho nội dung này.
                 </span>
               )}
-              <p>{msg.text}</p>
+              {responseStateLabel(msg.responseType, msg.safetyLevel) && (
+                <span
+                  className="chatbot-msg-state"
+                  data-response-type={msg.responseType}
+                  data-safety-level={msg.safetyLevel ?? undefined}
+                  role={msg.responseType === 'safety_alert' ? 'alert' : 'status'}
+                >
+                  {responseStateLabel(msg.responseType, msg.safetyLevel)}
+                </span>
+              )}
+              <div className="chatbot-msg-content">
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  skipHtml
+                  urlTransform={safeMarkdownUrl}
+                  components={markdownComponents}
+                >
+                  {removeCitationMarkers(msg.text)}
+                </ReactMarkdown>
+              </div>
               <time className="chatbot-msg-time">
                 {msg.timestamp.toLocaleTimeString('vi-VN', {
                   hour: '2-digit',
@@ -272,6 +414,9 @@ export function ChatbotWidget({ open, onClose }: ChatbotWidgetProps) {
               <line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
             <span>{error}</span>
+            {retryAvailable && lastUserMessageRef.current && !loading && (
+              <button type="button" className="chatbot-error-retry" onClick={handleRetry}>Thử lại</button>
+            )}
           </div>
         )}
 
@@ -292,24 +437,18 @@ export function ChatbotWidget({ open, onClose }: ChatbotWidgetProps) {
           aria-label="Nhập câu hỏi"
           maxLength={1000}
         />
-        <button
-          type="button"
-          className="chatbot-widget-send"
-          onClick={handleSend}
-          disabled={loading || !input.trim()}
-          aria-label="Gửi câu hỏi"
-        >
-          {loading ? (
-            <svg
-              className="chatbot-send-spinner"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M21 12a9 9 0 1 1-6.22-8.56" />
-            </svg>
-          ) : (
+        {loading ? (
+          <button type="button" className="chatbot-widget-stop" onClick={handleStop} aria-label="Dừng câu trả lời">
+            Dừng
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="chatbot-widget-send"
+            onClick={handleSend}
+            disabled={!input.trim()}
+            aria-label="Gửi câu hỏi"
+          >
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -319,10 +458,10 @@ export function ChatbotWidget({ open, onClose }: ChatbotWidgetProps) {
               <path d="m22 2-7 20-4-9-9-4Z" />
               <path d="M22 2 11 13" />
             </svg>
-          )}
-        </button>
+          </button>
+        )}
       </div>
-      <p className="chatbot-widget-disclaimer">
+      <p className="chatbot-widget-disclaimer" id="chatbot-widget-disclaimer">
         Trợ lý ảo có thể mắc lỗi. Hãy kiểm tra với bác sĩ cho các quyết định y
         tế.
       </p>

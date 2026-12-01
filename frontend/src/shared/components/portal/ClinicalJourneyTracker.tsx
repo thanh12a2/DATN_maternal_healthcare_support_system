@@ -310,8 +310,8 @@ export function ClinicalJourneyTracker({
       <div className="pap-journey-compact-wrap">
         <div className="pap-journey-compact-bar">
           {steps.map((st, idx) => {
-            const isCompleted = currentStep > st.num;
-            const isCurrent = currentStep === st.num;
+            const isCompleted = currentStep > st.num || (st.num === 4 && currentStep === 4);
+            const isCurrent = currentStep === st.num && !isCompleted;
             return (
               <div
                 key={st.num}
@@ -365,8 +365,8 @@ export function ClinicalJourneyTracker({
 
       <div className="pap-journey-track">
         {steps.map((st, idx) => {
-          const isCompleted = currentStep > st.num;
-          const isCurrent = currentStep === st.num;
+          const isCompleted = currentStep > st.num || (st.num === 4 && currentStep === 4);
+          const isCurrent = currentStep === st.num && !isCompleted;
           return (
             <React.Fragment key={st.num}>
               <div
@@ -427,7 +427,7 @@ export function QueueTicketBadge({
   const hasCode = !!queueCode;
 
   if (hasCode || isCheckedInOrBeyond) {
-    const displayCode = queueCode || 'Đã phát số';
+    const displayCode = queueCode || '—';
     const displayRoom =
       roomName || (roomCode ? `Phòng ${roomCode}` : 'Phòng khám Sản Phụ khoa');
 

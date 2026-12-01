@@ -1,14 +1,6 @@
 import { AppLink } from '../../../app/navigation';
 import './patient-footer.css';
 
-const services = [
-  'Gói sinh thường trọn gói Hạnh Phúc',
-  'Gói sinh mổ chủ động Bình An',
-  'Siêu âm hình thái học thai nhi 5D',
-  'Sàng lọc dị tật trước sinh (NIPT, Double Test)',
-  'Khám & Điều trị Phụ khoa kỹ thuật số',
-  'Chăm sóc mẹ và bé sau sinh toàn diện',
-];
 const links = [
   ['/dat-lich', 'Đặt lịch khám trực tuyến'],
   ['/lich-hen', 'Tra cứu lịch hẹn khám bệnh'],
@@ -24,16 +16,19 @@ export function PublicPortalFooter({ onHomeClick }: { onHomeClick?: () => void }
       <div className="ta-footer__inner">
         <div className="ta-footer__grid">
           <section className="ta-footer__brand">
-            <AppLink className="landing-footer-brand" href="/" onClick={onHomeClick ? (event) => { event.preventDefault(); onHomeClick(); } : undefined}>
-              <img src="/brand/logo-symbol-clean.png" alt="" />
-              <span><b>TÂM AN HOSPITAL</b><small>Trọn vẹn yêu thương, vẹn toàn yên tâm</small></span>
+            <AppLink className="ta-footer__brand-link" href="/" onClick={onHomeClick ? (event) => { event.preventDefault(); onHomeClick(); } : undefined}>
+              <span className="ta-footer__logo-frame">
+                <img src="/brand/logo-symbol-clean.png" alt="" />
+              </span>
+              <span className="ta-footer__brand-typography">
+                <span className="ta-footer__brand-heading">
+                  <strong>TÂM AN</strong><b>HOSPITAL</b>
+                </span>
+                <small>Trọn vẹn yêu thương, vẹn toàn <em>yên tâm</em></small>
+              </span>
             </AppLink>
             <p className="ta-footer__desc">Hệ thống Bệnh viện Phụ sản &amp; Y học Bào thai Tâm An – Trọn vẹn yêu thương, vẹn toàn yên tâm. Đồng hành cùng mẹ và bé trên hành trình chăm sóc sức khỏe.</p>
             <p className="landing-footer-badges">Giấy phép hoạt động y tế giả định · Chăm sóc Sản khoa Toàn diện</p>
-          </section>
-          <section>
-            <h4>Dịch vụ &amp; Gói thai sản</h4>
-            <div className="ta-footer__links">{services.map(item => <AppLink key={item} href="/dich-vu">{item}</AppLink>)}</div>
           </section>
           <section>
             <h4>Tiện ích Bệnh nhân</h4>

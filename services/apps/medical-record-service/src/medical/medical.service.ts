@@ -833,7 +833,23 @@ export class MedicalDomainService {
     const encounter = await this.db.clinicalEncounter.findUnique({ where: { id: order.encounterId }, select: { state: true } });
     if (encounter?.state === EncounterState.FINALIZED) throw new ConflictException('ENCOUNTER_FINALIZED');
     const prior: Record<string, string> = { IN_PROGRESS: 'ORDERED', PERFORMED: 'IN_PROGRESS', RESULT_AVAILABLE: 'PERFORMED', VERIFIED: order.requiredResult ? 'RESULT_AVAILABLE' : 'PERFORMED' };
-    if (order.status !== prior[state]) throw new ConflictException('INVALID_ORDER_TRANSITION');
+    const hasUploadedFile =
+      state === 'RESULT_AVAILABLE' &&
+      typeof data?.fileId === 'string' &&
+      data.fileId.length > 0 &&
+      typeof data?.fileName === 'string' &&
+      data.fileName.trim().length > 0;
+    const isDirectFileResult =
+      role === 'DOCTOR' && hasUploadedFile &&
+      ['ORDERED', 'IN_PROGRESS'].includes(order.status);
+    const isFileReplacement =
+      role === 'DOCTOR' && hasUploadedFile &&
+      ['RESULT_AVAILABLE', 'VERIFIED'].includes(order.status) &&
+      typeof order.structuredResult === 'object' &&
+      order.structuredResult !== null &&
+      Boolean((order.structuredResult as any).fileId);
+    if (order.status !== prior[state] && !isDirectFileResult && !isFileReplacement)
+      throw new ConflictException('INVALID_ORDER_TRANSITION');
     if (state === 'RESULT_AVAILABLE' && (data === null || data === undefined || (typeof data === 'object' && !Object.keys(data).length)))
       throw new BadRequestException('RESULT_REQUIRED');
     if (state === 'VERIFIED' && (!order.performedAt || (order.requiredResult && !order.structuredResult)))
@@ -842,8 +858,16 @@ export class MedicalDomainService {
       where: { id: orderId, version: order.version, status: order.status },
       data: {
         status: state,
-        performedAt: state === 'PERFORMED' ? new Date() : undefined,
-        verifiedAt: state === 'VERIFIED' ? new Date() : undefined,
+        performedAt:
+          state === 'PERFORMED' || (isDirectFileResult && !order.performedAt)
+            ? new Date()
+            : undefined,
+        verifiedAt:
+          state === 'VERIFIED'
+            ? new Date()
+            : isFileReplacement
+              ? null
+              : undefined,
         structuredResult: state === 'RESULT_AVAILABLE' ? data : undefined,
         version: { increment: 1 },
       },
