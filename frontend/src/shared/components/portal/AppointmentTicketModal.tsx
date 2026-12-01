@@ -341,7 +341,7 @@ export function AppointmentTicketModal({
               }}
             >
               <FileCheck size={15} />
-              <span>Xem Kết Quả Khám (PDF)</span>
+              <span>Phiếu kết quả khám</span>
             </button>
           )}
           <button

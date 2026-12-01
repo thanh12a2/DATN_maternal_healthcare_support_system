@@ -20,6 +20,7 @@ import {
 } from '../services/auth';
 import type { LoginFormValues, RegisterFormValues } from '../schemas/auth';
 import { autoRecordAudit } from '../services/auditInterceptor';
+import { revokeChatSession } from '../services/chatbot';
 
 // Tách riêng biệt session key giữa Admin Portal và Patient/Staff để không đụng độ hay đè token của nhau
 export function getSessionStorageKey(): string {
@@ -40,6 +41,8 @@ type AuthStatus = 'loading' | 'anonymous' | 'authenticated';
 interface AuthContextValue {
   status: AuthStatus;
   user: AuthUser | null;
+  accessToken: string | null;
+  refreshAccessToken(): Promise<string | null>;
   signIn(values: LoginFormValues, remember: boolean): Promise<AuthUser>;
   signUp(values: RegisterFormValues): Promise<AuthUser>;
   signOut(): Promise<void>;
@@ -93,6 +96,10 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const commit = useCallback((next: StoredSession | null) => {
     const previous = sessionRef.current;
     const previousUserId = previous?.user.userId;
+    const nextUserId = next?.user.userId;
+    if (previousUserId !== nextUserId) {
+      void revokeChatSession(previousUserId ?? null, previous?.accessToken ?? null);
+    }
     if (previousUserId && previousUserId !== next?.user.userId) {
       try { sessionStorage.removeItem(`an-tam-chat:${previousUserId}`); } catch { /* storage unavailable */ }
     }
@@ -252,6 +259,12 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     [renew],
   );
 
+  const refreshAccessToken = useCallback(async () => {
+    if (!sessionRef.current) return null;
+    const next = await renew();
+    return next.accessToken;
+  }, [renew]);
+
   const stream = useCallback(
     async (path: string, signal?: AbortSignal): Promise<Response> => {
       let current = sessionRef.current;
@@ -293,13 +306,15 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     () => ({
       status,
       user: session?.user ?? null,
+      accessToken: session?.accessToken ?? null,
+      refreshAccessToken,
       signIn,
       signUp,
       signOut,
       request,
       stream,
     }),
-    [status, session, signIn, signUp, signOut, request, stream],
+    [status, session, refreshAccessToken, signIn, signUp, signOut, request, stream],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

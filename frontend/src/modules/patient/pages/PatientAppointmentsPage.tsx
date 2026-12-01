@@ -4,6 +4,7 @@ import { useAuthSession } from '../../../app/AuthSessionProvider';
 import { PublicPortalHeader } from '../../../shared/components/portal/PublicPortalHeader';
 import { PublicPortalFooter } from '../../../shared/components/portal/PublicPortalFooter';
 import { AppointmentTicketModal } from '../../../shared/components/portal/AppointmentTicketModal';
+import { PatientReportImageModal } from '../../../shared/components/portal/PatientReportImageModal';
 import {
   ClinicalJourneyTracker,
   QueueTicketBadge,
@@ -16,6 +17,7 @@ import {
   listAppointments,
   getAppointment,
   fetchAppointmentsQueueMap,
+  fetchAppointmentQueueInfo,
   fetchAppointmentInvoicesMap,
   type Appointment,
   type QueueTicketInfo,
@@ -51,7 +53,6 @@ import {
 import dayjs from 'dayjs';
 import { getEncounterReport, generateEncounterReport } from '../../../services/clinicalReport';
 import { getEncounter } from '../../../services/clinical';
-import { MedicalReportModal } from '../../doctor/components/MedicalReportModal';
 import { ClinicalOrdersResultModal } from '../../../shared/components/portal/ClinicalOrdersResultModal';
 import '../../../styles/patient-appointments.css';
 
@@ -101,6 +102,30 @@ function formatTimeRange(startIso?: string | null, endIso?: string | null): stri
 function formatVnd(amount?: number | null): string {
   if (!amount && amount !== 0) return '0 ₫';
   return `${new Intl.NumberFormat('vi-VN').format(amount)} ₫`;
+}
+
+function formatPatientPhone(phone?: string | null): string {
+  if (!phone) return '--';
+  const value = phone.trim();
+  const digits = value.replace(/\D/g, '');
+  if (digits.startsWith('0084')) return `0${digits.slice(4)}`;
+  if (digits.startsWith('84')) return `0${digits.slice(2)}`;
+  return value;
+}
+
+function formatDoctorName(name?: string | null, title?: string | null): string {
+  if (!name) return '';
+  const source = `${title || ''} ${name}`;
+  const honorifics = new Set(
+    Array.from(source.matchAll(/\b(PGS|GS|ThS|TS|BS)\./gi), (match) => match[1].toUpperCase()),
+  );
+  const honorificOrder = ['PGS', 'GS', 'ThS', 'TS', 'BS'];
+  const prefix = honorificOrder
+    .filter((item) => honorifics.has(item.toUpperCase()))
+    .map((item) => `${item}.`);
+  if (prefix.length === 0) prefix.push('BS.');
+  const cleanName = name.replace(/^(?:(?:PGS|GS|ThS|TS|BS)\.\s*)+/i, '').trim();
+  return [...prefix, cleanName].filter(Boolean).join(' ');
 }
 
 function isAppointmentUpcoming(apt: Appointment): boolean {
@@ -271,19 +296,23 @@ export function PatientAppointmentsPage() {
       listDoctors(auth.request).catch(() => []),
       listSpecialties(auth.request).catch(() => []),
       getMyPatient(auth.request).catch(() => null),
-      fetchAppointmentsQueueMap(auth.request).catch(() => new Map()),
-    ]).then(async ([appList, docList, specList, profile, qMap]) => {
+    ]).then(async ([appList, docList, specList, profile]) => {
       if (!active) return;
       setAppointments(appList);
       setDoctors(docList || []);
       setSpecialties(specList || []);
       setPatientProfile(profile);
-      setQueueMap(qMap);
 
       const ids = (appList || []).map((a: any) => a.id).filter(Boolean);
-      if (ids.length > 0) {
-        const invMap = await fetchAppointmentInvoicesMap(auth.request, ids).catch(() => new Map());
-        if (active) setInvoiceMap(invMap);
+      const [qMap, invMap] = await Promise.all([
+        fetchAppointmentsQueueMap(auth.request, ids).catch(() => new Map()),
+        ids.length > 0
+          ? fetchAppointmentInvoicesMap(auth.request, ids).catch(() => new Map())
+          : Promise.resolve(new Map()),
+      ]);
+      if (active) {
+        setQueueMap(qMap);
+        setInvoiceMap(invMap);
       }
       isFirstLoadRef.current = false;
       setLoading(false);
@@ -392,7 +421,7 @@ export function PatientAppointmentsPage() {
 
       // 4. Refetch ngầm thông tin hàng đợi & hóa đơn chính thức từ DB để bảo đảm 100% khớp dữ liệu thật
       const reloadQueueAndInvoices = () => {
-        fetchAppointmentsQueueMap(auth.request).then((qMap) => {
+        fetchAppointmentsQueueMap(auth.request, [event.appointmentId]).then((qMap) => {
           if (qMap && qMap.size > 0) setQueueMap(qMap);
         });
         fetchAppointmentInvoicesMap(auth.request, [event.appointmentId]).then((invMap) => {
@@ -500,13 +529,21 @@ export function PatientAppointmentsPage() {
       const doc = apt.assignedDoctorId ? doctorMap.get(apt.assignedDoctorId) : null;
       const assignedName = apt.assignedDoctorName || doc?.displayName || doc?.fullName || doc?.profile?.fullName || doc?.name;
       if (assignedName) {
-        return `BS. ${String(assignedName).replace(/^BS\.\s*/i, '')}`;
+        return formatDoctorName(
+          String(assignedName),
+          doc?.professionalTitle || doc?.profile?.professionalTitle,
+        );
       }
       return 'Bệnh viện tự động sắp xếp';
     }
     const doc = apt.assignedDoctorId ? doctorMap.get(apt.assignedDoctorId) : null;
     const assignedName = apt.assignedDoctorName || doc?.displayName || doc?.fullName || doc?.profile?.fullName || doc?.name;
-    return assignedName ? `BS. ${String(assignedName).replace(/^BS\.\s*/i, '')}` : 'Bác sĩ chuyên khoa Tâm An';
+    return assignedName
+      ? formatDoctorName(
+          String(assignedName),
+          doc?.professionalTitle || doc?.profile?.professionalTitle,
+        )
+      : 'Bác sĩ chuyên khoa Tâm An';
   };
 
   const renderAppointmentCard = (apt: Appointment) => {
@@ -638,15 +675,33 @@ export function PatientAppointmentsPage() {
 
           <div className="pap-card-btns-wrap">
             {(apt.status === 'COMPLETED' || apt.completedAt) && (
-              <AppLink
-                href={`/lich-hen/${encodeURIComponent(String(apt.id || ''))}/ket-qua`}
+              <button
+                type="button"
                 className="pap-btn-results"
-                onClick={(e: any) => e.stopPropagation()}
-                title="Xem toàn bộ kết quả khám và kết quả chỉ định của lần khám"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void handleOpenPatientReport(apt);
+                }}
+                title="Mở phiếu kết quả khám"
               >
                 <FileCheck size={16} />
-                <span>Xem kết quả</span>
-              </AppLink>
+                <span>Phiếu kết quả khám</span>
+              </button>
+            )}
+
+            {(apt.status === 'COMPLETED' || apt.completedAt) && Boolean(apt.encounterId) && (
+              <button
+                type="button"
+                className="pap-btn-clinical-results"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handleOpenClsResults(apt);
+                }}
+                title="Xem file kết quả theo từng dịch vụ chỉ định"
+              >
+                <Stethoscope size={16} />
+                <span>Kết quả chỉ định</span>
+              </button>
             )}
 
             <AppLink
@@ -1033,12 +1088,10 @@ export function PatientAppointmentsPage() {
       />
 
       {/* 9. MODAL XEM PHIẾU KẾT QUẢ KHÁM BỆNH PDF (BẢN A4 CHÍNH THỨC) */}
-      <MedicalReportModal
+      <PatientReportImageModal
         open={reportModalOpen}
         onClose={() => setReportModalOpen(false)}
         documentId={reportDocumentId}
-        appointmentCode={reportAppointment?.appointmentCode || reportAppointment?.id}
-        patientName={patientProfile?.fullName}
       />
 
       {/* 10. MODAL XEM KẾT QUẢ CHỈ ĐỊNH CẬN LÂM SÀNG (FILE ĐÍNH KÈM) */}
@@ -1061,11 +1114,16 @@ export function AppointmentDetailPage({ appointmentId }: { appointmentId: string
   const auth = useAuthSession();
   const [appointment, setAppointment] = useState<Appointment | null>(null);
   const [patientProfile, setPatientProfile] = useState<PatientProfile | null>(null);
+  const [doctorDirectory, setDoctorDirectory] = useState<Doctor[]>([]);
   const [queueInfo, setQueueInfo] = useState<QueueTicketInfo | null>(null);
   const [invoice, setInvoice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [reportDocumentId, setReportDocumentId] = useState<string | null>(null);
+  const [loadingReport, setLoadingReport] = useState(false);
+  const [clsModalOpen, setClsModalOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -1074,15 +1132,15 @@ export function AppointmentDetailPage({ appointmentId }: { appointmentId: string
     Promise.all([
       getAppointment(auth.request, appointmentId),
       getMyPatient(auth.request).catch(() => null),
-      fetchAppointmentsQueueMap(auth.request).catch(() => new Map()),
+      fetchAppointmentQueueInfo(auth.request, appointmentId).catch(() => null),
+      listDoctors(auth.request).catch(() => []),
     ])
-      .then(async ([apt, profile, qMap]) => {
+      .then(async ([apt, profile, ticketInfo, doctors]) => {
         if (!active) return;
         setAppointment(apt);
         setPatientProfile(profile);
-        if (apt?.id && qMap.has(apt.id)) {
-          setQueueInfo(qMap.get(apt.id) || null);
-        }
+        setQueueInfo(ticketInfo);
+        setDoctorDirectory(doctors);
         if (apt?.id) {
           const invMap = await fetchAppointmentInvoicesMap(auth.request, [apt.id]).catch(() => new Map());
           if (active && invMap.has(apt.id)) {
@@ -1110,7 +1168,61 @@ export function AppointmentDetailPage({ appointmentId }: { appointmentId: string
     }
   };
 
+  const handleOpenPatientReport = async () => {
+    const encounterId = appointment?.encounterId ? String(appointment.encounterId) : '';
+    if (!encounterId) {
+      message.info('Lịch hẹn này chưa có hồ sơ kết quả khám.');
+      return;
+    }
+
+    setLoadingReport(true);
+    try {
+      const report = await getEncounterReport(auth.request, encounterId);
+      if (report?.documentId) {
+        setReportDocumentId(report.documentId);
+        setReportModalOpen(true);
+      } else {
+        message.info('Phiếu kết quả khám chưa được phát hành.');
+      }
+    } catch (reason: any) {
+      message.error(reason?.message || 'Không thể tải phiếu kết quả khám.');
+    } finally {
+      setLoadingReport(false);
+    }
+  };
+
+  const handleOpenClsResults = () => {
+    if (!appointment?.encounterId) {
+      message.info('Lịch hẹn này chưa có hồ sơ chỉ định cận lâm sàng.');
+      return;
+    }
+    setClsModalOpen(true);
+  };
+
   const badge = getStatusBadge(appointment?.status);
+  const assignedDoctor = appointment?.assignedDoctorId
+    ? doctorDirectory.find((doctor) => (doctor.id || doctor.doctorId) === appointment.assignedDoctorId)
+    : undefined;
+  const doctorDisplayName =
+    (appointment as any)?.assignedDoctorName ||
+    assignedDoctor?.displayName ||
+    assignedDoctor?.fullName ||
+    assignedDoctor?.profile?.fullName ||
+    assignedDoctor?.name;
+  const doctorTitle =
+    assignedDoctor?.professionalTitle || assignedDoctor?.profile?.professionalTitle;
+  const doctorRoom = (assignedDoctor as any)?.roomName || (assignedDoctor as any)?.roomCode;
+  const appointmentDoctor = doctorDisplayName
+    ? formatDoctorName(String(doctorDisplayName), doctorTitle)
+    : appointment?.selectionMode === 'RANK'
+      ? 'Bác sĩ chuyên khoa Tâm An'
+      : 'Bác sĩ sẽ được xác nhận khi tiếp nhận';
+  const appointmentRoom =
+    appointment?.roomName ||
+    (appointment as any)?.roomNameSnapshot ||
+    (appointment?.roomCode ? `Phòng khám ${appointment.roomCode}` : '') ||
+    (queueInfo?.roomCode ? `Phòng khám ${queueInfo.roomCode}` : '') ||
+    (doctorRoom ? `Phòng khám ${doctorRoom}` : 'Phòng khám sẽ được thông báo khi tiếp nhận');
 
   return (
     <div className="patient-modern-portal-shell">
@@ -1145,60 +1257,59 @@ export function AppointmentDetailPage({ appointmentId }: { appointmentId: string
               </AppLink>
             </div>
           ) : (
-            <div style={{ maxWidth: '820px', margin: '0 auto' }}>
-              <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '32px', boxShadow: '0 4px 16px rgba(15, 23, 42, 0.06)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '20px', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                    <img src="/brand/logo-symbol-cropped.png" alt="Tâm An" style={{ height: '36px' }} />
-                    <div>
-                      <h2 style={{ fontSize: '20px', fontWeight: 800, margin: 0, color: '#0f172a' }}>PHIẾU HẸN KHÁM BỆNH ĐIỆN TỬ</h2>
-                      <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>Bệnh viện Phụ sản Tâm An · Hà Nội</p>
-                    </div>
+            <div className="pap-ticket-detail-card">
+              <div className="pap-ticket-detail-header">
+                <div className="pap-ticket-detail-brand">
+                  <img src="/brand/logo-symbol-clean.png" alt="Tâm An" />
+                  <div>
+                    <h2 className="pap-ticket-detail-title">PHIẾU HẸN KHÁM BỆNH ĐIỆN TỬ</h2>
+                    <p className="pap-ticket-detail-subtitle">Bệnh viện Phụ sản Tâm An · Hà Nội</p>
                   </div>
-                  <span className={`pap-status-badge ${badge.className}`}>
-                    {badge.icon} {badge.label}
-                  </span>
                 </div>
+                <span className={`pap-status-badge ${badge.className}`}>
+                  {badge.icon} {badge.label}
+                </span>
+              </div>
 
-                <div className="pap-ticket-code-banner">
-                  <div className="pap-ticket-code-label">MÃ PHIẾU TIẾP ĐÓN</div>
-                  <div className="pap-ticket-code-num">{appointment.appointmentCode}</div>
-                  <button
-                    type="button"
-                    className="pap-btn-copy-code"
-                    style={{ margin: '8px auto 0', fontSize: '13px', display: 'inline-flex', gap: '4px' }}
-                    onClick={handleCopyCode}
-                  >
-                    {copiedCode ? <Check size={14} color="#16a34a" /> : <Copy size={14} />}
-                    <span>{copiedCode ? 'Đã sao chép' : 'Sao chép mã'}</span>
-                  </button>
-                </div>
+              <div className="pap-ticket-code-banner">
+                <div className="pap-ticket-code-label">MÃ PHIẾU TIẾP ĐÓN</div>
+                <div className="pap-ticket-code-num">{appointment.appointmentCode}</div>
+                <button
+                  type="button"
+                  className="pap-btn-copy-code"
+                  onClick={handleCopyCode}
+                >
+                  {copiedCode ? <Check size={14} color="#16a34a" /> : <Copy size={14} />}
+                  <span>{copiedCode ? 'Đã sao chép' : 'Sao chép mã'}</span>
+                </button>
+              </div>
 
-                {/* Banner Số thứ tự & Trạng thái thanh toán */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginTop: '16px', marginBottom: '16px' }}>
-                  <QueueTicketBadge
-                    queueCode={appointment.queueCode || queueInfo?.ticketCode}
-                    roomCode={appointment.roomCode || queueInfo?.roomCode}
-                    roomName={appointment.roomName}
-                    appointmentStatus={appointment.status}
-                    size="md"
-                  />
-                  <PaymentStatusBadge
-                    appointmentStatus={appointment.status}
-                    invoice={invoice}
-                    showDesc={false}
-                  />
-                </div>
+              {/* Banner Số thứ tự & Trạng thái thanh toán */}
+              <div className="pap-ticket-status-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginTop: '16px', marginBottom: '16px' }}>
+                <QueueTicketBadge
+                  queueCode={appointment.queueCode || queueInfo?.ticketCode}
+                  roomCode={appointment.roomCode || queueInfo?.roomCode}
+                  roomName={appointment.roomName}
+                  appointmentStatus={appointment.status}
+                  size="md"
+                />
+                <PaymentStatusBadge
+                  appointmentStatus={appointment.status}
+                  invoice={invoice}
+                  showDesc={false}
+                />
+              </div>
 
-                {/* Tiến trình khám bệnh 4 bước */}
-                <div style={{ marginBottom: '20px' }}>
-                  <ClinicalJourneyTracker
-                    appointment={appointment}
-                    queueInfo={queueInfo}
-                    compact={false}
-                  />
-                </div>
+              {/* Tiến trình khám bệnh 4 bước */}
+              <div style={{ marginBottom: '20px' }}>
+                <ClinicalJourneyTracker
+                  appointment={appointment}
+                  queueInfo={queueInfo}
+                  compact={false}
+                />
+              </div>
 
+              <div className="pap-ticket-detail-sections">
                 <div className="pap-ticket-section">
                   <h5 className="pap-ticket-sec-title">1. Thông tin người khám</h5>
                   <div className="pap-ticket-grid">
@@ -1212,11 +1323,11 @@ export function AppointmentDetailPage({ appointmentId }: { appointmentId: string
                     </div>
                     <div className="pap-ticket-field">
                       <span className="pap-ticket-field-label">Số điện thoại:</span>
-                      <span className="pap-ticket-field-val">{patientProfile?.phoneNumber || '--'}</span>
+                      <span className="pap-ticket-field-val">{formatPatientPhone(patientProfile?.phoneNumber)}</span>
                     </div>
                     <div className="pap-ticket-field">
                       <span className="pap-ticket-field-label">CCCD:</span>
-                      <span className="pap-ticket-field-val">{patientProfile?.nationalIdMasked || '--'}</span>
+                      <span className="pap-ticket-field-val">{patientProfile?.nationalId || patientProfile?.nationalIdMasked || '--'}</span>
                     </div>
                   </div>
                 </div>
@@ -1226,13 +1337,13 @@ export function AppointmentDetailPage({ appointmentId }: { appointmentId: string
                   <div className="pap-ticket-grid">
                     <div className="pap-ticket-field" style={{ gridColumn: '1 / -1' }}>
                       <span className="pap-ticket-field-label">Dịch vụ:</span>
-                      <strong className="pap-ticket-field-val" style={{ color: '#0b4f9c', fontSize: '16px' }}>
+                      <strong className="pap-ticket-field-val" style={{ fontSize: '16px' }}>
                         {appointment.pricing?.serviceName}
                       </strong>
                     </div>
                     <div className="pap-ticket-field">
                       <span className="pap-ticket-field-label">Thời gian:</span>
-                      <strong className="pap-ticket-field-val" style={{ color: '#0b4f9c' }}>
+                      <strong className="pap-ticket-field-val">
                         {formatTimeRange(appointment.startAt, appointment.endAt)}
                       </strong>
                     </div>
@@ -1242,24 +1353,51 @@ export function AppointmentDetailPage({ appointmentId }: { appointmentId: string
                         {formatWeekday(appointment.startAt)}, {formatDateDisplay(appointment.startAt)}
                       </strong>
                     </div>
+                    <div className="pap-ticket-field">
+                      <span className="pap-ticket-field-label">Bác sĩ:</span>
+                      <strong className="pap-ticket-field-val">{appointmentDoctor}</strong>
+                    </div>
+                    <div className="pap-ticket-field">
+                      <span className="pap-ticket-field-label">Phòng khám:</span>
+                      <strong className="pap-ticket-field-val">{appointmentRoom}</strong>
+                    </div>
                   </div>
                 </div>
+              </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', padding: '14px 20px', borderRadius: '12px', marginTop: '20px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: 600, color: '#475569' }}>Tổng chi phí tạm tính:</span>
-                  <span style={{ fontSize: '20px', fontWeight: 900, color: '#0b4f9c' }}>
-                    {formatVnd(appointment.pricing?.estimatedTotalMinor)}
-                  </span>
-                </div>
+              <div className="pap-ticket-detail-price">
+                <span className="pap-ticket-detail-price-label">Tổng chi phí tạm tính:</span>
+                <span className="pap-ticket-detail-price-value">
+                  {formatVnd(appointment.pricing?.estimatedTotalMinor)}
+                </span>
+              </div>
 
-                <div style={{ display: 'flex', gap: '12px', marginTop: '28px', justifyContent: 'flex-end' }}>
-                  <button type="button" className="pap-btn-secondary" onClick={() => window.print()}>
-                    <Printer size={15} style={{ display: 'inline', marginRight: '6px' }} /> In phiếu hẹn
+              <div className="pap-ticket-detail-actions">
+                {(appointment.status === 'COMPLETED' || appointment.completedAt) && (
+                  <button
+                    type="button"
+                    className="pap-btn-results"
+                    disabled={loadingReport}
+                    onClick={() => void handleOpenPatientReport()}
+                  >
+                    <FileCheck size={15} /> {loadingReport ? 'Đang tải...' : 'Phiếu kết quả khám'}
                   </button>
-                  <AppLink href="/lich-hen" className="pap-btn-primary">
-                    Về danh sách lịch hẹn
-                  </AppLink>
-                </div>
+                )}
+                {(appointment.status === 'COMPLETED' || appointment.completedAt) && Boolean(appointment.encounterId) && (
+                  <button
+                    type="button"
+                    className="pap-btn-clinical-results"
+                    onClick={handleOpenClsResults}
+                  >
+                    <Stethoscope size={15} /> Kết quả chỉ định
+                  </button>
+                )}
+                <button type="button" className="pap-btn-secondary" onClick={() => window.print()}>
+                  <Printer size={15} style={{ display: 'inline', marginRight: '6px' }} /> In phiếu hẹn
+                </button>
+                <AppLink href="/lich-hen" className="pap-btn-primary">
+                  Về danh sách lịch hẹn
+                </AppLink>
               </div>
             </div>
           )}
@@ -1267,6 +1405,18 @@ export function AppointmentDetailPage({ appointmentId }: { appointmentId: string
       </main>
 
       <PublicPortalFooter />
+      <PatientReportImageModal
+        open={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+        documentId={reportDocumentId}
+      />
+      <ClinicalOrdersResultModal
+        open={clsModalOpen}
+        onClose={() => setClsModalOpen(false)}
+        encounterId={appointment?.encounterId ? String(appointment.encounterId) : undefined}
+        appointmentCode={appointment?.appointmentCode || appointment?.id}
+        patientName={patientProfile?.fullName}
+      />
     </div>
   );
 }

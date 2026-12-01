@@ -92,7 +92,30 @@ export interface QueueTicketInfo {
   state?: string;
 }
 
-export async function fetchAppointmentsQueueMap(request: Requester): Promise<Map<string, QueueTicketInfo>> {
+export async function fetchAppointmentQueueInfo(
+  request: Requester,
+  appointmentId: string,
+): Promise<QueueTicketInfo | null> {
+  const response = await request<any>(
+    `/api/queue/me/appointments/${encodeURIComponent(appointmentId)}/journey`,
+  );
+  const journey = response?.data || response;
+  const tickets = Array.isArray(journey?.tickets) ? journey.tickets : [];
+  const ticket =
+    tickets.find((item: any) => item?.stageCode === 'CONSULTATION') || tickets[0];
+  if (!ticket) return null;
+  return {
+    ticketCode: ticket.ticketCode,
+    stageCode: ticket.stageCode,
+    roomCode: ticket.roomCode,
+    state: ticket.state,
+  };
+}
+
+export async function fetchAppointmentsQueueMap(
+  request: Requester,
+  appointmentIds: string[] = [],
+): Promise<Map<string, QueueTicketInfo>> {
   const map = new Map<string, QueueTicketInfo>();
   try {
     // 1. Kiểm tra nhanh active journey của bệnh nhân đang đăng nhập
@@ -114,30 +137,16 @@ export async function fetchAppointmentsQueueMap(request: Requester): Promise<Map
       // Bỏ qua nếu không phải tài khoản bệnh nhân hoặc chưa có active journey
     }
 
-    // 2. Tải danh sách stages và bóc tách đúng mảng data tickets
-    const stagesRaw = await request<any>('/api/queue/stages').catch(() => []);
-    const stages = Array.isArray(stagesRaw) ? stagesRaw : stagesRaw?.data || [];
-    if (Array.isArray(stages) && stages.length > 0) {
-      const lists = await Promise.all(
-        stages.map(async (s: any) => {
-          if (!s?.id) return [];
-          const res = await request<any>(`/api/queue/stages/${encodeURIComponent(s.id)}/tickets?limit=100`).catch(() => []);
-          const items = Array.isArray(res) ? res : res?.data || res?.items || [];
-          return Array.isArray(items) ? items : [];
-        })
-      );
-      for (const item of lists.flat()) {
-        const apptId = (item as any)?.appointmentId || (item as any)?.journey?.appointmentId;
-        const code = (item as any)?.ticketCode;
-        if (apptId && code) {
-          map.set(apptId, {
-            ticketCode: code,
-            stageCode: (item as any)?.stageCode,
-            roomCode: (item as any)?.roomCode,
-            state: (item as any)?.state,
-          });
-        }
-      }
+    // Lịch sử lượt khám không còn nằm trong active journey; truy vấn theo từng lịch.
+    const missingIds = appointmentIds.filter((id) => id && !map.has(id));
+    const journeyInfos = await Promise.all(
+      missingIds.map(async (id) => ({
+        id,
+        info: await fetchAppointmentQueueInfo(request, id).catch(() => null),
+      })),
+    );
+    for (const { id, info } of journeyInfos) {
+      if (info?.ticketCode) map.set(id, info);
     }
   } catch {
     // Graceful fallback

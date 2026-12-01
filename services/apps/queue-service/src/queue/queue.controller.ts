@@ -98,6 +98,18 @@ export class QueueController {
     return { data, id: data.id };
   }
 
+  @Get('me/appointments/:appointmentId/journey')
+  async getMyAppointmentJourney(
+    @Param('appointmentId', ParseUUIDPipe) appointmentId: string,
+    @CurrentAuth() auth: PublicAuthContext,
+  ) {
+    const patientId = await this.patient.resolvePatientId(auth.userId);
+    const data = await this.s.getJourneyByAppointmentId(appointmentId);
+    if (data.patientId !== patientId)
+      throw new ForbiddenException('PATIENT_MISMATCH');
+    return { data, id: data.id };
+  }
+
   @Get('journeys/:id')
   async getJourney(@Param('id', ParseUUIDPipe) id: string, @CurrentAuth() auth: PublicAuthContext) {
     const data = await this.s.getJourneyById(id);

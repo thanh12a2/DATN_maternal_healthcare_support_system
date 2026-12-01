@@ -6,7 +6,6 @@ import { apiRequest } from '../../../services/api';
 import { PublicPortalHeader } from '../../../shared/components/portal/PublicPortalHeader';
 import { PublicPortalFooter } from '../../../shared/components/portal/PublicPortalFooter';
 import { ChatbotLauncher } from '../components/chatbot/ChatbotLauncher';
-import { PatientSummary } from '../components/landing/PatientSummary';
 import {
   buildLandingDocument,
   type LandingData,
@@ -34,6 +33,9 @@ async function loadSpecialties(signal: AbortSignal) {
 export function PortalLandingPage() {
   const auth = useAuthSession();
   const frame = useRef<HTMLIFrameElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
+  const header = useRef<HTMLDivElement>(null);
+  const scrollCleanup = useRef<() => void>(() => {});
   const savedScroll = useRef(0);
   const [content, setContent] = useState<{
     html: string;
@@ -65,7 +67,7 @@ export function PortalLandingPage() {
         if (specialties.status === 'rejected') data.errors.push('chuyên khoa');
         if (services.status === 'rejected') data.errors.push('dịch vụ');
         if (doctors.status === 'rejected') data.errors.push('bác sĩ');
-        savedScroll.current = frame.current?.contentWindow?.scrollY ?? 0;
+        savedScroll.current = window.scrollY;
         setSummary(null);
         setFooter(null);
         setContent({ html: buildLandingDocument(data), data });
@@ -78,17 +80,63 @@ export function PortalLandingPage() {
     };
   }, [revision]);
   const loaded = useCallback(() => {
+    scrollCleanup.current();
     const doc = frame.current?.contentDocument;
-    if (!doc) return;
+    const frameWindow = frame.current?.contentWindow;
+    const frameElement = frame.current;
+    const shellElement = shell.current;
+    const headerElement = header.current;
+    if (!doc || !frameWindow || !frameElement || !shellElement || !headerElement) return;
+
+    const syncLayout = () => {
+      const headerHeight = headerElement.getBoundingClientRect().height;
+      const documentHeight = Math.max(
+        doc.documentElement.scrollHeight,
+        doc.body?.scrollHeight ?? 0,
+      );
+      frameElement.style.position = 'sticky';
+      frameElement.style.top = `${headerHeight}px`;
+      frameElement.style.height = `${Math.max(240, window.innerHeight - headerHeight)}px`;
+      shellElement.style.minHeight = `${headerHeight + documentHeight}px`;
+      frameWindow.scrollTo({ top: window.scrollY, behavior: 'instant' });
+    };
+    const forwardWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      window.scrollBy({ left: event.deltaX, top: event.deltaY, behavior: 'instant' });
+    };
+    const syncOuterFromFrame = () => {
+      if (Math.abs(window.scrollY - frameWindow.scrollY) > 1) {
+        window.scrollTo({ top: frameWindow.scrollY, behavior: 'instant' });
+      }
+    };
+    const resizeObserver = new ResizeObserver(syncLayout);
+    resizeObserver.observe(doc.documentElement);
+    if (doc.body) resizeObserver.observe(doc.body);
+    resizeObserver.observe(headerElement);
+    window.addEventListener('scroll', syncLayout, { passive: true });
+    window.addEventListener('resize', syncLayout);
+    doc.addEventListener('wheel', forwardWheel, { passive: false });
+    frameWindow.addEventListener('scroll', syncOuterFromFrame, { passive: true });
+    syncLayout();
     if (savedScroll.current > 0) {
-      frame.current?.contentWindow?.scrollTo({ top: savedScroll.current, behavior: 'instant' });
+      window.scrollTo({ top: savedScroll.current, behavior: 'instant' });
       savedScroll.current = 0;
     }
     setSummary(doc.getElementById('patient-summary'));
     setFooter(doc.getElementById('lienhe'));
+    // Keep observers and cross-frame listeners scoped to this loaded document.
+    scrollCleanup.current = () => {
+      resizeObserver.disconnect();
+      window.removeEventListener('scroll', syncLayout);
+      window.removeEventListener('resize', syncLayout);
+      doc.removeEventListener('wheel', forwardWheel);
+      frameWindow.removeEventListener('scroll', syncOuterFromFrame);
+    };
   }, []);
+  useEffect(() => () => scrollCleanup.current(), []);
   const scrollHome = () => {
-    frame.current?.contentWindow?.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   useEffect(() => {
     const doc = summary?.ownerDocument;
@@ -150,8 +198,10 @@ export function PortalLandingPage() {
     };
   }, [summary, auth.status]);
   return (
-    <div className="portal-landing-shell">
-      <PublicPortalHeader specialties={content?.data.specialties ?? null} onHomeClick={scrollHome} />
+    <div className="portal-landing-shell" ref={shell}>
+      <div className="portal-landing-header-anchor" ref={header}>
+        <PublicPortalHeader specialties={content?.data.specialties ?? null} onHomeClick={scrollHome} />
+      </div>
       {/* Start the video and animations only after the first data load. Replacing
           an already-playing srcDoc would navigate the iframe and restart both. */}
       {content ? (
@@ -174,10 +224,6 @@ export function PortalLandingPage() {
           <img src="/images/pregnancy-7089337.jpg" alt="" />
           <span>Đang chuẩn bị nội dung chăm sóc cho bạn…</span>
         </div>
-      )}
-      {summary && createPortal(
-        <PatientSummary doctors={content?.data.doctors ?? []} />,
-        summary,
       )}
       {footer && createPortal(<PublicPortalFooter onHomeClick={scrollHome} />, footer)}
       <ChatbotLauncher />

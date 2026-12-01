@@ -54,15 +54,25 @@ body:has(.public-portal-header) {
   }
 }
 
+/* The home page scrolls inside its iframe. Keep the outer viewport flush with
+   the window edge so the iframe's scrollbar aligns with other portal pages. */
+html:has(.portal-landing-shell) {
+  scrollbar-gutter: stable;
+}
+
 body:has(.portal-landing-shell) {
   min-height: 100dvh;
 }
 
 .portal-landing-shell {
-  height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 100dvh;
+  display: block;
+}
+
+.portal-landing-header-anchor {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
 }
 
 .portal-landing-loading {

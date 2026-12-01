@@ -70,8 +70,36 @@ export function buildLandingDocument(data: LandingData) {
     /(-?(?:\d+(?:\.\d+)?|\.\d+))rem\b/g,
     (_, value: string) => `${Number(value) * footerRem}px`,
   );
-  style.textContent = [additions, surfaceStyles, journeyStyles, landingFooterStyles].join('\n');
+  style.textContent = [
+    additions,
+    surfaceStyles,
+    journeyStyles,
+    landingFooterStyles,
+    'html,body{scrollbar-width:none;-ms-overflow-style:none}::-webkit-scrollbar{display:none}',
+    'main>section:not(#hero)>:not(.orn){width:min(calc(100% - 40px),1340px);max-width:1340px;margin-left:auto!important;margin-right:auto!important}#lienhe>.ta-footer .ta-footer__inner{width:min(calc(100% - 40px),1340px);max-width:1340px}',
+    '#about .about-intro{width:min(calc(100% - 40px),1100px);max-width:1100px;margin:0 auto 2rem;text-align:left}#about .about-intro .abh{text-transform:none;font-size:46px;line-height:1.15;margin:0 0 1rem;max-width:none}#about .about-content-stack{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(1.5rem,4vw,4rem);width:min(calc(100% - 40px),1340px);max-width:1340px;margin:0 auto}#about .avis{width:100%;margin:0;padding-bottom:2rem}#about .am{aspect-ratio:5/4}#about .about-copy{min-width:0}#about .about-copy .p{width:100%;max-width:none!important;margin:0 0 1rem!important;font-size:clamp(1rem,1.15vw,1.2rem);line-height:1.65}#about>.atx{width:min(calc(100% - 40px),1340px);max-width:1340px;margin:2rem auto 0}#about>.atx .ag4{margin-top:0}#about .ac p{font-size:16px!important;color:#26394d!important;line-height:1.6!important}@media(max-width:900px){#about .about-content-stack{grid-template-columns:minmax(0,1fr)}#about .avis{width:min(100%,700px);margin-inline:auto}#about .about-intro{width:min(calc(100% - 40px),800px)}}',
+  ].join('\n');
   doc.head.append(style);
+  const about = doc.querySelector<HTMLElement>('#about');
+  const aboutText = about?.querySelector<HTMLElement>('.atx');
+  const aboutLayout = about?.querySelector<HTMLElement>('.abw');
+  const aboutHeading = aboutText?.querySelector<HTMLElement>('.abh');
+  if (about && aboutText && aboutLayout && aboutHeading) {
+    aboutText.querySelector('.pill2')?.remove();
+    const intro = doc.createElement('div');
+    intro.className = 'about-intro';
+    intro.append(aboutHeading);
+    const contentStack = doc.createElement('div');
+    contentStack.className = 'about-content-stack';
+    const aboutImage = aboutLayout.querySelector('.avis');
+    const copy = doc.createElement('div');
+    copy.className = 'about-copy';
+    aboutText.querySelectorAll<HTMLElement>(':scope > .p').forEach((paragraph) => copy.append(paragraph));
+    if (aboutImage) contentStack.append(aboutImage);
+    contentStack.append(copy);
+    aboutLayout.replaceWith(intro, contentStack);
+    contentStack.after(aboutText);
+  }
   const heroVideo = doc.querySelector<HTMLVideoElement>('#hero .vv');
   if (heroVideo) {
     // Pexels / MART PRODUCTION, video 7089369 (illustrative stock footage).
@@ -85,12 +113,7 @@ export function buildLandingDocument(data: LandingData) {
   doc
     .querySelector('#hero')!
     .insertAdjacentHTML('afterend', '<div id="patient-summary"></div>');
-  doc.querySelector('#about')?.insertAdjacentHTML(
-    'beforeend',
-    '<p class="p">Danh mục, nhân sự và hình ảnh là dữ liệu minh họa của hệ thống demo.</p>',
-  );
-  const statistics = doc.querySelector('#hero .vs');
-  if (statistics) doc.querySelector('#about')!.after(statistics);
+  doc.querySelector('.vs')?.remove();
   doc.querySelector('#spec .p')!.textContent =
     'Khám phá các chuyên khoa và tìm hiểu dịch vụ chăm sóc phù hợp với bạn.';
   doc.querySelector('#bs')?.removeAttribute('data-theme-s');

@@ -298,7 +298,6 @@ section{position:relative}
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/SplitText.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/DrawSVGPlugin.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.17/dist/lenis.min.js"></script>
 <script>
 (function(){
 var H=document.documentElement,q=function(s){return document.querySelector(s)},qa=function(s){return[].slice.call(document.querySelectorAll(s))};
@@ -308,7 +307,6 @@ var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,fine=matchMedi
 gsap.registerPlugin(ScrollTrigger,SplitText,DrawSVGPlugin);
 var P=[['#f8d9d0','#e9a99c'],['#dfe8d2','#a9c493'],['#e4dcf0','#b9a4d8'],['#f6e3c8','#e3b982'],['#d9e8ef','#9cc2d4'],['#fbe4dc','#eeb09e']];
 var lenis=null;
-if(!reduce&&window.Lenis){lenis=new Lenis({lerp:.165,wheelMultiplier:1.25});gsap.ticker.add(function(t){lenis.raf(t*1000)});gsap.ticker.lagSmoothing(0);lenis.on('scroll',ScrollTrigger.update)}
 qa('a[href^="#"]').forEach(function(a){a.addEventListener('click',function(e){var t=q(a.getAttribute('href'));if(!t)return;e.preventDefault();lenis?lenis.scrollTo(t,{duration:1.4}):t.scrollIntoView({behavior:reduce?'auto':'smooth'})})});
 /* text reveal + font-weight hover */
 var fw=[];

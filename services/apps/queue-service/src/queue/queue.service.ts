@@ -692,6 +692,17 @@ export class QueueDomainService {
     return this.viewJourney(x);
   }
 
+  async getJourneyByAppointmentId(appointmentId: string) {
+    const x = await this.db.queueJourney.findUnique({
+      where: { appointmentId },
+      include: {
+        tickets: { include: { stage: true }, orderBy: { createdAt: 'asc' } },
+      },
+    });
+    if (!x) throw new NotFoundException('QUEUE_JOURNEY_NOT_FOUND');
+    return this.viewJourney(x);
+  }
+
   async getJourneyById(id: string) {
     const x = await this.db.queueJourney.findUnique({
       where: { id },
