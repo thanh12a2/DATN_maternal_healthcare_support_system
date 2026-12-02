@@ -1,0 +1,86 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/document/migrations/20261003234000_foundation/migration.sql
+' services/prisma/document/migrations/20261102000000_clinical_result_content/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 180
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "document_versions" as document__document_versions #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} document_id : uuid <<FK>> NOT NULL
+  {field} version : integer NOT NULL
+  {field} storage_key : character varying(500) <<UK>> NOT NULL
+  {field} file_name : character varying(255) NOT NULL
+  {field} media_type : character varying(100) NOT NULL
+  {field} size_bytes : bigint NOT NULL
+  {field} sha256 : character(64) NOT NULL
+  {field} scan_status : "ScanStatus" NOT NULL
+  {field} uploaded_at : timestamp(6) with time zone NULL
+  {field} scanned_at : timestamp(6) with time zone NULL
+  {field} content : bytea NULL
+}
+entity "documents" as document__documents #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} owner_type : character varying(50) NOT NULL
+  {field} owner_id : uuid NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} purpose : character varying(80) NOT NULL
+  {field} status : "DocumentStatus" NOT NULL
+  {field} visibility : character varying(30) NOT NULL
+  {field} current_version : integer NOT NULL
+  {field} created_by_account_id : uuid NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+entity "upload_sessions" as document__upload_sessions #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} document_id : uuid <<FK>> NOT NULL
+  {field} version : integer NOT NULL
+  {field} expected_media_type : character varying(100) NOT NULL
+  {field} max_bytes : bigint NOT NULL
+  {field} expires_at : timestamp(6) with time zone NOT NULL
+  {field} status : "UploadStatus" NOT NULL
+  {field} idempotency_key : character varying(128) <<UK>> NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+
+document__documents ||--o{ document__document_versions : document_id
+document__documents ||--o{ document__upload_sessions : document_id
+
+package "medical-record" {
+  entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+document__documents ..> medical_record__clinical_encounters : owner_id → id [ENCOUNTER]
+' services/apps/document-service/src/document.service.ts:255
+' services/apps/document-service/src/document.service.ts:278
+
+@enduml

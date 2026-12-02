@@ -1,0 +1,69 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Giữ chỗ và tra cứu điều kiện
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 210
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "appointment" {
+
+  entity "slot_holds" as appointment__slot_holds #header:326896 {
+    {field} patient_id : uuid NOT NULL
+    {field} service_id : uuid NOT NULL
+    {field} doctor_id : uuid NOT NULL
+  }
+}
+package "catalog" {
+
+  entity "medical_services" as catalog__medical_services #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "doctor" {
+  entity "doctors" as doctor__doctors #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} account_id : uuid NOT NULL
+  }
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} auth_account_id : uuid NULL
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+appointment__slot_holds ..> patient__patients : patient_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:464
+' services/apps/appointment-service/src/appointments/appointment.service.ts:1422
+appointment__slot_holds ..> catalog__medical_services : service_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:480
+' services/apps/appointment-service/src/appointments/appointment.service.ts:699
+appointment__slot_holds ..> doctor__doctors : doctor_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:491
+' services/apps/appointment-service/src/appointments/appointment.service.ts:685
+
+@enduml

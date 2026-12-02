@@ -1,0 +1,87 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/billing/migrations/20261003223000_billing_foundation/migration.sql
+' services/prisma/billing/migrations/20261103000000_notification_relay_start/migration.sql
+' services/prisma/billing/migrations/20261104120000_vnpay_payment_attempts/migration.sql
+' services/prisma/billing/migrations/20261104130000_vnpay_ipn_settlement/migration.sql
+' services/prisma/billing/migrations/20261107150000_payment_review_claim/migration.sql
+' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+title Liên kết hóa đơn với lịch hẹn
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 95
+skinparam ranksep 165
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "invoice_lines" as billing__invoice_lines #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} invoice_id : uuid <<FK>> NOT NULL
+  {field} line_no : integer NOT NULL
+  {field} source : "LineSource" NOT NULL
+  {field} source_reference_id : uuid NOT NULL
+  {field} service_id : uuid NOT NULL
+  {field} description_snapshot : character varying(300) NOT NULL
+  {field} quantity : integer NOT NULL
+  {field} unit_amount_minor : bigint NOT NULL
+  {field} line_amount_minor : bigint NOT NULL
+  {field} price_reference_id : uuid NULL
+  {field} performed_at : timestamp(6) with time zone NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "invoices" as billing__invoices #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} invoice_number : character varying(24) <<UK>> NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} appointment_id : uuid NOT NULL
+  {field} encounter_id : uuid NULL
+  {field} type : "InvoiceType" NOT NULL
+  {field} status : "InvoiceStatus" NOT NULL
+  {field} currency : character(3) NOT NULL
+  {field} subtotal_minor : bigint NOT NULL
+  {field} total_minor : bigint NOT NULL
+  {field} paid_minor : bigint NOT NULL
+  {field} balance_minor : bigint NOT NULL
+  {field} source_version : bigint NOT NULL
+  {field} due_at : timestamp(6) with time zone NULL
+  {field} paid_at : timestamp(6) with time zone NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+
+package "appointment" {
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+billing__invoices ..> appointment__appointments : appointment_id → id
+' services/apps/billing-service/src/billing/billing.service.ts:89
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:122
+billing__invoice_lines ..> appointment__appointments : source_reference_id → id [APPOINTMENT_SNAPSHOT]
+' services/apps/billing-service/src/billing/billing.service.ts:130
+
+@enduml

@@ -1,0 +1,131 @@
+' UC-09 | 4.5.9 | Lễ tân xác minh và tiếp nhận người bệnh
+' Reviewed revision 9057d4d
+' frontend/src/services/receptionDesk.ts
+' services/apps/receptionist-service/src/admission/admission.controller.ts
+' services/apps/receptionist-service/src/admission/admission.service.ts
+' frontend/src/modules/receptionist/pages/ReceptionistWorkspacePage.tsx
+' frontend/src/services/operations.ts
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts
+' services/proto/appointment/v1/appointment_internal.proto
+' services/proto/billing/v1/billing_internal.proto
+' services/proto/medical_record/v1/medical_record_internal.proto
+' services/proto/queue/v1/queue_internal.proto
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "RECEPTIONIST" as u
+boundary ReceptionistWorkspacePage as ui
+participant kong as kong
+control AdmissionController as api
+control AdmissionService as svc
+control AdmissionGrpcGateway as remote
+control AppointmentInternalService as appt
+control BillingInternalService as bill
+control MedicalRecordInternalService as med
+control QueueInternalService as q
+
+autonumber "0:"
+u -> ui : Bắt đầu tiếp nhận
+ui -> kong ++ : Gọi POST /api/reception/cases
+kong -> api ++ : Chuyển POST /reception/cases\nAdmissionController.open
+api -> svc ++ : Gọi openCase(b, a)
+svc -->> api -- : Trả ReceptionCase
+api -->> kong -- : Trả Case
+kong -->> ui -- : Chuyển Case
+opt status === OPEN
+  ui -> kong ++ : Gọi POST /api/reception/cases/:id/identity-verifications
+  kong -> api ++ : Chuyển POST /reception/cases/:id/identity-verifications\nAdmissionController.verify
+  api -> svc ++ : Gọi verify(id, b, a)
+  svc -->> api -- : Trả IDENTITY_VERIFIED
+  api -->> kong -- : Trả Case
+  kong -->> ui -- : Chuyển Case
+end
+ui -> kong : Gọi POST /api/reception/cases/:id/admit
+kong -> api : Chuyển POST /reception/cases/:id/admit\nAdmissionController.admit
+api -> svc : Gọi admit(id, a)
+svc -> remote ++ : Gọi getAppointment(...)
+remote -> appt ++ : Gọi gRPC getAppointment
+appt -->> remote -- : Trả appointment
+remote -->> svc -- : Trả appointment
+alt Lịch chưa CHECKED_IN cho case này
+  svc -> remote ++ : Gọi validateAppointment(...)
+  remote -> appt ++ : Gọi gRPC validateForAdmission
+  appt -->> remote -- : Trả valid / failureCode
+  remote -->> svc -- : Trả valid / failureCode
+  opt valid
+    svc -> remote ++ : Gọi createInvoice(...)
+    remote -> bill ++ : Gọi gRPC createOrGetBaseInvoice
+    bill -->> remote -- : Trả invoice
+    remote -->> svc -- : Trả invoice
+  end
+else Lịch đã CHECKED_IN cho case này
+  svc -> svc : Gọi Dùng admission.invoiceId và app.encounterId
+end
+opt Có invoiceId và lịch hợp lệ
+  svc -> remote ++ : Gọi paymentCondition(invoiceId, ...)
+  remote -> bill ++ : Gọi gRPC getAdmissionPaymentCondition
+  bill -->> remote -- : Trả condition
+  remote -->> svc -- : Trả condition
+  alt PAID hoặc APPROVED_CREDIT
+    opt Lịch chưa CHECKED_IN
+      svc -> remote ++ : Gọi openEncounter(...)
+      remote -> med ++ : Gọi gRPC openOrGetEncounter
+      med -->> remote -- : Trả encounter
+      remote -->> svc -- : Trả encounter
+      svc -> remote ++ : Gọi checkIn(...)
+      remote -> appt ++ : Gọi gRPC checkInAppointment
+      appt -->> remote -- : Trả checked.appointment
+      remote -->> svc -- : Trả checked.appointment
+    end
+    svc -> remote ++ : Gọi createQueue(...)
+    remote -> q ++ : Gọi gRPC createOrGetJourney
+    q -->> remote -- : Tạo hoặc lấy journey và ticket
+    remote -->> svc -- : Trả queued
+    svc -> svc : Gọi finish(admission.id, caseId, token, auth, queued)
+    svc -->> api : Trả COMPLETED
+    api -->> kong : Trả Case
+    kong -->> ui : Chuyển Case
+  else Chưa đủ điều kiện và lịch chưa CHECKED_IN
+    svc -->> api : Trả AWAITING_PAYMENT
+    api -->> kong : Trả Case
+    kong -->> ui : Chuyển Case
+  else Đã CHECKED_IN nhưng không đủ điều kiện
+    svc -->> api : Ném ConflictException · PAYMENT_NOT_CLEARED
+    api -->> kong : Trả HTTP 409 Conflict · PAYMENT_NOT_CLEARED
+    kong -->> ui : Chuyển HTTP 409 Conflict · PAYMENT_NOT_CLEARED
+  end
+end
+@enduml

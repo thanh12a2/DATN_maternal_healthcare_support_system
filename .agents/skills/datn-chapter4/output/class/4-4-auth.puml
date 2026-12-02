@@ -1,0 +1,134 @@
+' Revision 9057d4d | services/prisma/schema.prisma
+' Account: services/prisma/schema.prisma:26 -> accounts
+' EmailVerificationToken: services/prisma/schema.prisma:45 -> email_verification_tokens
+' Credential: services/prisma/schema.prisma:57 -> credentials
+' Role: services/prisma/schema.prisma:69 -> roles
+' AccountRole: services/prisma/schema.prisma:79 -> account_roles
+' PasswordResetToken: services/prisma/schema.prisma:90 -> password_reset_tokens
+' AuthSession: services/prisma/schema.prisma:102 -> auth_sessions
+@startuml
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 80
+skinparam ranksep 100
+top to bottom direction
+
+class "Account" as auth__Account {
+  id : String
+  email : String
+  status : AccountStatus
+  createdAt : DateTime
+  updatedAt : DateTime
+  lastLoginAt : DateTime?
+  emailVerifiedAt : DateTime?
+  verifiedEmail : String?
+  credential : Credential?
+  roles : AccountRole[]
+  sessions : AuthSession[]
+  passwordResetToken : PasswordResetToken?
+  emailVerificationToken : EmailVerificationToken?
+}
+class "EmailVerificationToken" as auth__EmailVerificationToken {
+  accountId : String
+  tokenHash : String
+  email : String
+  createdAt : DateTime
+  expiresAt : DateTime
+  account : Account
+}
+class "Credential" as auth__Credential {
+  accountId : String
+  passwordHash : String
+  passwordUpdatedAt : DateTime
+  failedLoginCount : Int
+  lockedUntil : DateTime?
+  account : Account
+}
+class "Role" as auth__Role {
+  id : String
+  code : AuthRoleCode
+  description : String?
+  accounts : AccountRole[]
+}
+class "AccountRole" as auth__AccountRole {
+  accountId : String
+  roleId : String
+  account : Account
+  role : Role
+}
+class "PasswordResetToken" as auth__PasswordResetToken {
+  accountId : String
+  tokenHash : String
+  createdAt : DateTime
+  expiresAt : DateTime
+  account : Account
+}
+class "AuthSession" as auth__AuthSession {
+  id : String
+  accountId : String
+  refreshTokenHash : String
+  createdAt : DateTime
+  expiresAt : DateTime
+  lastUsedAt : DateTime?
+  revokedAt : DateTime?
+  revokedReason : String?
+  account : Account
+}
+
+auth__Account "1" -- "0..1" auth__Credential : credential / account
+auth__Account "1" -- "0..*" auth__AccountRole : roles / account
+auth__Account "1" -- "0..*" auth__AuthSession : sessions / account
+auth__Account "1" -- "0..1" auth__PasswordResetToken : passwordResetToken / account
+auth__Account "1" -- "0..1" auth__EmailVerificationToken : emailVerificationToken / account
+auth__Role "1" -- "0..*" auth__AccountRole : accounts / role
+
+package "doctor" {
+  class "Doctor" as doctor__Doctor {
+    accountId : String
+  }
+}
+package "notification" {
+  class "Notification" as notification__Notification {
+    recipientAccountId : String
+  }
+}
+package "patient" {
+  class "Patient" as patient__Patient {
+    authAccountId : String?
+  }
+}
+
+patient__Patient ..> auth__Account : authAccountId → id
+' services/apps/patient-service/src/patients/patients.service.ts:60
+' services/apps/auth-service/src/accounts/accounts.repository.ts:48
+' services/apps/auth-service/src/tokens/access-token.service.ts:38
+' services/apps/patient-service/src/auth/jwt-verifier.service.ts:57
+doctor__Doctor ..> auth__Account : accountId → id
+' services/apps/doctor-service/src/doctors/doctor.service.ts:226
+' services/apps/doctor-service/src/doctors/doctor.service.ts:546
+' services/apps/doctor-service/src/doctors/doctor.service.ts:254
+notification__Notification ..> auth__Account : recipientAccountId → id
+' services/apps/patient-service/src/patients/patients.service.ts:141
+' services/apps/notification-service/src/notification.service.ts:183
+' services/apps/notification-service/src/notification.service.ts:247
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

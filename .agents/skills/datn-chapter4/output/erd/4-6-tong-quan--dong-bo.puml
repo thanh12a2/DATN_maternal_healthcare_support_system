@@ -1,0 +1,75 @@
+' Revision 9057d4d | Diagram sources: services/prisma/
+' Scope: patient, appointment, receptionist, queue, medical-record, billing.
+@startuml
+title Đồng bộ lịch hẹn và ca khám
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 170
+skinparam ranksep 250
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "appointment" {
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} patient_id : uuid NOT NULL
+    {field} assigned_doctor_id : uuid NOT NULL
+    {field} service_id : uuid NOT NULL
+  }
+
+}
+package "queue" {
+  entity "queue_journeys" as queue__queue_journeys #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} appointment_id : uuid NOT NULL
+    {field} encounter_id : uuid NOT NULL
+  }
+
+}
+package "medical-record" {
+  entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} pregnancy_episode_id : uuid <<FK>> NULL
+    {field} appointment_id : uuid NOT NULL
+  }
+
+}
+
+package "medical-record" {
+  entity "encounter_appointment_sync" as medical_record__encounter_appointment_sync #header:326896 {
+    {field} appointment_id : uuid NOT NULL
+  }
+}
+
+queue__queue_journeys ..> medical_record__clinical_encounters : encounter_id → id
+' services/apps/queue-service/src/queue/queue.service.ts:119
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+medical_record__clinical_encounters ..> appointment__appointments : appointment_id → id
+' services/apps/medical-record-service/src/medical/medical.service.ts:83
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:177
+medical_record__encounter_appointment_sync ..> appointment__appointments : appointment_id → id
+' services/apps/medical-record-service/src/medical/medical.service.ts:1105
+' services/apps/medical-record-service/src/medical/doctor-identity.gateway.ts:112
+
+@enduml

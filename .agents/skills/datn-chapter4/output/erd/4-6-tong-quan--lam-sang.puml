@@ -1,0 +1,77 @@
+' Revision 9057d4d | Diagram sources: services/prisma/
+' Scope: patient, appointment, receptionist, queue, medical-record, billing.
+@startuml
+title Ca khám và liên kết tiếp nhận
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 180
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "receptionist" {
+  entity "admissions" as receptionist__admissions #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} reception_case_id : uuid <<FK, UK>> NOT NULL
+    {field} invoice_id : uuid NULL
+    {field} encounter_id : uuid NULL
+    {field} queue_journey_id : uuid NULL
+    {field} queue_ticket_id : uuid NULL
+  }
+
+}
+package "medical-record" {
+  entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} pregnancy_episode_id : uuid <<FK>> NULL
+    {field} appointment_id : uuid NOT NULL
+  }
+  entity "clinical_service_orders" as medical_record__clinical_service_orders #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} encounter_id : uuid <<FK>> NOT NULL
+  }
+  entity "pregnancy_episodes" as medical_record__pregnancy_episodes #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "billing" {
+  entity "invoices" as billing__invoices #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} appointment_id : uuid NOT NULL
+    {field} encounter_id : uuid NULL
+  }
+
+}
+
+medical_record__pregnancy_episodes |o--o{ medical_record__clinical_encounters : pregnancy_episode_id
+medical_record__clinical_encounters ||--o{ medical_record__clinical_service_orders : encounter_id
+
+receptionist__admissions ..> medical_record__clinical_encounters : encounter_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:390
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:177
+billing__invoices ..> medical_record__clinical_encounters : encounter_id → id
+' services/apps/billing-service/src/billing/billing.service.ts:612
+' services/apps/billing-service/src/billing/billing.service.ts:602
+
+@enduml

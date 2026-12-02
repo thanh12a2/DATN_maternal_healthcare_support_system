@@ -1,0 +1,125 @@
+' Revision 9057d4d | services/prisma/appointment/schema.prisma
+' Appointment: services/prisma/appointment/schema.prisma:50 -> appointments
+' SlotHold: services/prisma/appointment/schema.prisma:102 -> slot_holds
+' AppointmentAssignmentHistory: services/prisma/appointment/schema.prisma:125 -> appointment_assignment_history
+' AppointmentIdempotencyRecord: services/prisma/appointment/schema.prisma:140 -> appointment_idempotency_records
+' AppointmentAuditLog: services/prisma/appointment/schema.prisma:154 -> appointment_audit_logs
+' AppointmentOutboxEvent: services/prisma/appointment/schema.prisma:167 -> appointment_outbox_events
+@startuml
+title Outbox và consumer
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 180
+left to right direction
+
+class "Appointment" as appointment__Appointment {
+  id : String
+  appointmentCode : String
+  patientId : String
+  reasonForVisit : String?
+  serviceId : String
+  channel : BookingChannel
+  selectionMode : SelectionMode
+  requestedDoctorId : String?
+  requestedRankCode : String?
+  assignedDoctorId : String
+  assignedRankCode : String
+  specialtyId : String
+  roomId : String?
+  roomCode : String?
+  roomNameSnapshot : String?
+  startAt : DateTime
+  endAt : DateTime
+  status : AppointmentStatus
+  serviceNameSnapshot : String
+  serviceVersion : Int
+  basePriceId : String
+  baseAmountMinor : BigInt
+  rankSurchargePriceId : String?
+  rankSurchargeAmountMinor : BigInt
+  estimatedTotalMinor : BigInt
+  currency : String
+  queueEstimateMinutes : Int?
+  availabilityVersion : BigInt
+  receptionCaseId : String?
+  encounterId : String?
+  checkedInAt : DateTime?
+  clinicalStartedAt : DateTime?
+  completedAt : DateTime?
+  cancellationReason : String?
+  reassignmentReason : String?
+  reassignmentClaimedBy : String?
+  reassignmentClaimExpiresAt : DateTime?
+  rescheduleCount : Int
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  holds : SlotHold[]
+  histories : AppointmentAssignmentHistory[]
+}
+
+class "AppointmentOutboxEvent" as appointment__AppointmentOutboxEvent {
+  id : String
+  eventType : String
+  aggregateId : String
+  aggregateVersion : Int
+  payload : Json
+  status : String
+  attempts : Int
+  occurredAt : DateTime
+  publishedAt : DateTime?
+}
+
+package "audit-log" {
+  class "AuditEntry" as audit_log__AuditEntry {
+    eventId : String
+  }
+}
+package "notification" {
+  class "NotificationPendingEvent" as notification__NotificationPendingEvent {
+    eventId : String
+  }
+}
+package "reporting" {
+  class "ConsumedEvent" as reporting__ConsumedEvent {
+    eventId : String
+  }
+}
+
+appointment__AppointmentOutboxEvent ..> appointment__Appointment : aggregateId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:1520
+appointment__AppointmentOutboxEvent ..> audit_log__AuditEntry : id → eventId
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:26
+' services/apps/audit-log-service/src/audit.service.ts:28
+' services/apps/audit-log-service/src/audit.service.ts:22
+appointment__AppointmentOutboxEvent ..> reporting__ConsumedEvent : id → eventId
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:26
+' services/apps/reporting-service/src/reporting.service.ts:36
+' services/apps/reporting-service/src/reporting.service.ts:25
+appointment__AppointmentOutboxEvent ..> notification__NotificationPendingEvent : id → eventId
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:26
+' services/apps/notification-service/src/notification.service.ts:71
+' services/apps/notification-service/src/notification.service.ts:83
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

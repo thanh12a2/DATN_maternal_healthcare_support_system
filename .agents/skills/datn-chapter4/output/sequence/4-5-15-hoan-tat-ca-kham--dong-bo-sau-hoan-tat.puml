@@ -1,0 +1,83 @@
+' UC-15 | Đồng bộ Appointment và Queue sau khi hoàn tất ca khám
+' Revision 9057d4d
+' services/apps/medical-record-service/src/medical/medical.service.ts
+' services/apps/medical-record-service/src/medical/appointment-sync.service.ts
+' services/apps/medical-record-service/src/medical/doctor-identity.gateway.ts
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 230
+
+control MedicalDomainService as svc
+entity MedicalPrismaService as db
+control AppointmentSyncService as worker
+control DoctorIdentityGateway as dep
+control AppointmentInternalService as appt
+control QueueInternalService as queue
+
+autonumber "0:"
+group MedicalDomainService.transition(... FINALIZED)
+  svc -> db : Gọi $transaction → clinicalEncounter.updateMany / findUnique
+  svc -> db : Gọi medicalAudit.create, medicalOutbox.create
+  svc -> db : Gọi encounterAppointmentSync.create(action: COMPLETE)
+end
+svc ->> worker : Gọi void flush() sau commit nếu có appointmentSync
+worker -> db : Gọi encounterAppointmentSync.findMany(PENDING, nextAttemptAt <= now)
+loop Mỗi job, theo createdAt và encounterVersion
+  worker -> db : Gọi findFirst(PENDING cùng encounter và version thấp hơn)
+  alt Có job cũ hơn
+    worker -> db : Gọi updateMany(nextAttemptAt)
+  else Job được chạy
+    worker -> dep ++ : Gọi reconcileAppointment(job)
+    dep -> appt : Gọi gRPC getAppointment(context, appointmentId)
+    appt -->> dep : Trả appointment
+    alt Sai encounter hoặc trạng thái
+      dep -->> worker : Trả APPOINTMENT_ENCOUNTER_MISMATCH / APPOINTMENT_STATE_CONFLICT
+    else Điều kiện hợp lệ
+      opt !alreadyApplied
+        dep -> appt : Gọi gRPC markClinicalCompleted(context, ..., expectedVersion)
+        appt -->> dep : Trả { appointment, idempotentReplay }
+      end
+      dep -> queue : Gọi gRPC syncClinicalJourney(... action: COMPLETE)
+      queue -->> dep : Trả { synchronized: true }
+      dep -->> worker : Hoàn tất
+    end
+    deactivate dep
+    alt Thành công
+      worker -> db : Gọi updateMany(status: DONE, completedAt, lastError: null)
+    else Lỗi một trong các bước
+      worker -> db : Gọi updateMany(attempts + 1, nextAttemptAt, lastError)\nDelay = min(300000, 10000 * 2 ** min(attempts, 5))
+    end
+  end
+end
+@enduml

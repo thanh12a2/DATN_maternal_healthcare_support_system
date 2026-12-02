@@ -1,0 +1,149 @@
+' Revision 9057d4d | services/prisma/doctor/schema.prisma
+' ConsultationRank: services/prisma/doctor/schema.prisma:61 -> consultation_ranks
+' ClinicRoom: services/prisma/doctor/schema.prisma:75 -> clinic_rooms
+' Doctor: services/prisma/doctor/schema.prisma:88 -> doctors
+' DoctorProfile: services/prisma/doctor/schema.prisma:111 -> doctor_profiles
+' Specialty: services/prisma/doctor/schema.prisma:125 -> specialties
+' DoctorSpecialty: services/prisma/doctor/schema.prisma:138 -> doctor_specialties
+' DoctorSchedule: services/prisma/doctor/schema.prisma:149 -> doctor_schedules
+' DoctorAvailability: services/prisma/doctor/schema.prisma:172 -> doctor_availabilities
+' DoctorLeaveRequest: services/prisma/doctor/schema.prisma:192 -> doctor_leave_requests
+' AuditRecord: services/prisma/doctor/schema.prisma:230 -> audit_records
+' OutboxEvent: services/prisma/doctor/schema.prisma:244 -> outbox_events
+@startuml
+title Hồ sơ, chuyên khoa và định danh
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 13
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 170
+skinparam ranksep 250
+left to right direction
+
+class "ConsultationRank" as doctor__ConsultationRank {
+  code : DoctorConsultationRank
+  name : String
+  shortName : String
+  experienceYearsMin : Int
+  sortOrder : Int
+  status : String
+  createdAt : DateTime
+  updatedAt : DateTime
+  doctors : Doctor[]
+}
+
+class "Doctor" as doctor__Doctor {
+  id : String
+  accountId : String
+  licenseNumber : String
+  consultationRank : DoctorConsultationRank
+  status : DoctorStatus
+  version : Int
+  deletedAt : DateTime?
+  createdAt : DateTime
+  updatedAt : DateTime
+  profile : DoctorProfile?
+  rank : ConsultationRank?
+  specialties : DoctorSpecialty[]
+  schedules : DoctorSchedule[]
+  availabilities : DoctorAvailability[]
+  leaveRequests : DoctorLeaveRequest[]
+  audits : AuditRecord[]
+  outboxEvents : OutboxEvent[]
+}
+class "DoctorProfile" as doctor__DoctorProfile {
+  doctorId : String
+  fullName : String
+  biography : String?
+  practiceStartYear : Int?
+  languages : String[]
+  photoUrl : String?
+  photoStorageKey : String?
+  createdAt : DateTime
+  updatedAt : DateTime
+  doctor : Doctor
+}
+class "Specialty" as doctor__Specialty {
+  id : String
+  code : String
+  slug : String?
+  name : String
+  description : String?
+  overview : Json?
+  status : SpecialtyStatus
+  createdAt : DateTime
+  updatedAt : DateTime
+  doctors : DoctorSpecialty[]
+}
+class "DoctorSpecialty" as doctor__DoctorSpecialty {
+  doctorId : String
+  specialtyId : String
+  isPrimary : Boolean
+  createdAt : DateTime
+  doctor : Doctor
+  specialty : Specialty
+}
+
+class "AuditRecord" as doctor__AuditRecord {
+  id : String
+  eventType : String
+  actorId : String?
+  doctorId : String?
+  resourceId : String?
+  requestId : String?
+  details : Json?
+  createdAt : DateTime
+  doctor : Doctor?
+}
+class "OutboxEvent" as doctor__OutboxEvent {
+  id : String
+  eventType : String
+  aggregateType : String
+  aggregateId : String
+  aggregateVersion : Int
+  correlationId : String?
+  payload : Json
+  status : String
+  attempts : Int
+  occurredAt : DateTime
+  createdAt : DateTime
+  doctor : Doctor
+}
+
+doctor__ConsultationRank "0..1" -- "0..*" doctor__Doctor : doctors / rank
+doctor__Doctor "1" -- "0..1" doctor__DoctorProfile : profile / doctor
+doctor__Doctor "1" -- "0..*" doctor__DoctorSpecialty : specialties / doctor
+doctor__Doctor "0..1" -- "0..*" doctor__AuditRecord : audits / doctor
+doctor__Doctor "1" -- "0..*" doctor__OutboxEvent : outboxEvents / doctor
+doctor__Specialty "1" -- "0..*" doctor__DoctorSpecialty : doctors / specialty
+
+package "auth" {
+  class "Account" as auth__Account {
+    id : String
+  }
+}
+
+doctor__Doctor ..> auth__Account : accountId → id
+' services/apps/doctor-service/src/doctors/doctor.service.ts:226
+' services/apps/doctor-service/src/doctors/doctor.service.ts:546
+' services/apps/doctor-service/src/doctors/doctor.service.ts:254
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

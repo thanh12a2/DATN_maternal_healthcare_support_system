@@ -1,0 +1,74 @@
+' UC-12 | Chọn vé ưu tiên, gọi thủ công và xử lý tranh lượt
+' Revision 9057d4d
+' services/apps/queue-service/src/queue/queue.controller.ts
+' services/apps/queue-service/src/queue/queue.service.ts
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 230
+
+control QueueController as api
+control QueueDomainService as svc
+entity QueuePrismaService as db
+
+autonumber "0:"
+api -> svc ++ : Gọi callNext(id, a.userId, b?.overrideTicketId, b?.reason)
+svc -> db : Gọi queueStage.findFirst(id hoặc code)
+group $transaction
+  break overrideId nhưng thiếu reason
+    svc -->> api : Trả OVERRIDE_REASON_REQUIRED
+  end
+  alt overrideId và có reason
+    svc -> db : Gọi stageTicket.findFirst(id: overrideId, stageId, WAITING)
+  else Gọi theo ưu tiên
+    svc -> db : Gọi stageTicket.findFirst(stageId, WAITING)\norderBy basePriority desc, lateDemotion asc, enqueueSequence asc
+  end
+  alt !ticket
+    svc -->> api : Trả null
+  else Có ticket
+    svc -> db : Gọi updateMany(id, WAITING, version) → CALLED\ncallCount + 1, callExpiresAt = now + 300000
+    alt !u.count
+      svc -->> api : Trả QUEUE_RACE
+    else Đã gọi
+      svc -> db : Gọi callAttempt.create(attemptNumber: ticket.callCount + 1)
+      svc -> db : Gọi queueJourney.findUniqueOrThrow(select patientId)
+      svc -> db : Gọi queueOutbox.create('queue.ticket_called.v1')
+      svc -->> api : Trả viewTicket(...)
+    end
+  end
+end
+deactivate svc
+opt ticket?.id
+  api -> svc : Gọi notifyTicketChange(ticket.id, 'queue.ticket_called.v1')
+end
+@enduml

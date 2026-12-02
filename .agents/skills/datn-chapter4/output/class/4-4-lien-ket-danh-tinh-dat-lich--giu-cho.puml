@@ -1,0 +1,67 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Giữ chỗ và tra cứu điều kiện
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+
+package "appointment" {
+
+  class "SlotHold" as appointment__SlotHold {
+    patientId : String
+    serviceId : String
+    doctorId : String
+  }
+}
+package "catalog" {
+
+  class "MedicalService" as catalog__MedicalService {
+    id : String
+  }
+}
+package "doctor" {
+  class "Doctor" as doctor__Doctor {
+    id : String
+    accountId : String
+  }
+}
+package "patient" {
+  class "Patient" as patient__Patient {
+    authAccountId : String?
+    id : String
+  }
+}
+
+appointment__SlotHold ..> patient__Patient : patientId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:464
+' services/apps/appointment-service/src/appointments/appointment.service.ts:1422
+appointment__SlotHold ..> catalog__MedicalService : serviceId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:480
+' services/apps/appointment-service/src/appointments/appointment.service.ts:699
+appointment__SlotHold ..> doctor__Doctor : doctorId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:491
+' services/apps/appointment-service/src/appointments/appointment.service.ts:685
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

@@ -1,0 +1,152 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/medical-record/migrations/20261003230000_foundation/migration.sql
+' services/prisma/medical-record/migrations/20261029010000_encounter_appointment_sync/migration.sql
+' services/prisma/medical-record/migrations/20261109190000_clinical_email_relay/migration.sql
+' services/prisma/medical-record/migrations/20261109200000_clinical_file_upload_lock/migration.sql
+' services/prisma/medical-record/migrations/20261110220000_add_vital_height/migration.sql
+' services/prisma/medical-record/migrations/20261129180000_encounter_preterm_assessments/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+title Hồ sơ ca khám và dữ liệu lâm sàng
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 170
+skinparam ranksep 250
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} appointment_id : uuid <<UK>> NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} pregnancy_episode_id : uuid <<FK>> NULL
+  {field} primary_doctor_id : uuid NOT NULL
+  {field} state : "EncounterState" NOT NULL
+  {field} chief_complaint : character varying(2000) NULL
+  {field} clinical_summary : character varying(10000) NULL
+  {field} started_at : timestamp(6) with time zone NULL
+  {field} review_ready_at : timestamp(6) with time zone NULL
+  {field} finalized_at : timestamp(6) with time zone NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+entity "clinical_file_upload_locks" as medical_record__clinical_file_upload_locks #header:326896 {
+  {field} encounter_id : uuid <<PK, FK>> NOT NULL
+  {field} token : uuid <<UK>> NOT NULL
+  {field} started_at : timestamp(6) with time zone NOT NULL
+}
+entity "clinical_notes" as medical_record__clinical_notes #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} encounter_id : uuid <<FK>> NOT NULL
+  {field} text : character varying(10000) NOT NULL
+  {field} author_id : uuid NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "clinical_service_orders" as medical_record__clinical_service_orders #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} encounter_id : uuid <<FK>> NOT NULL
+  {field} catalog_service_id : uuid NOT NULL
+  {field} stage_code : character varying(50) NOT NULL
+  {field} ordered_by_doctor_id : uuid NOT NULL
+  {field} required_result : boolean NOT NULL
+  {field} billable_snapshot : boolean NOT NULL
+  {field} status : "ServiceOrderStatus" NOT NULL
+  {field} structured_result : jsonb NULL
+  {field} performed_at : timestamp(6) with time zone NULL
+  {field} verified_at : timestamp(6) with time zone NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "diagnoses" as medical_record__diagnoses #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} encounter_id : uuid <<FK>> NOT NULL
+  {field} code : character varying(50) NOT NULL
+  {field} description : character varying(2000) NOT NULL
+  {field} doctor_id : uuid NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "encounter_amendments" as medical_record__encounter_amendments #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} encounter_id : uuid <<FK>> NOT NULL
+  {field} section : character varying(80) NOT NULL
+  {field} reason : character varying(500) NOT NULL
+  {field} patch : jsonb NOT NULL
+  {field} author_doctor_id : uuid NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+
+entity "encounter_assignments" as medical_record__encounter_assignments #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} encounter_id : uuid <<FK>> NOT NULL
+  {field} staff_id : uuid NOT NULL
+  {field} role : "AssignmentRole" NOT NULL
+  {field} status : "AssignmentStatus" NOT NULL
+  {field} assigned_at : timestamp(6) with time zone NOT NULL
+  {field} ended_at : timestamp(6) with time zone NULL
+}
+
+entity "external_clinical_references" as medical_record__external_clinical_references #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} encounter_id : uuid <<FK>> NOT NULL
+  {field} resource_type : character varying(50) NOT NULL
+  {field} resource_id : uuid NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+
+entity "pregnancy_episodes" as medical_record__pregnancy_episodes #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} status : "PregnancyEpisodeStatus" NOT NULL
+  {field} estimated_due_date : date NULL
+  {field} last_menstrual_period : date NULL
+  {field} risk_level : "PregnancyRiskLevel" NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+entity "vital_signs" as medical_record__vital_signs #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} encounter_id : uuid <<FK>> NOT NULL
+  {field} systolic : integer NULL
+  {field} diastolic : integer NULL
+  {field} heart_rate : integer NULL
+  {field} temperature : numeric(4,1) NULL
+  {field} weight : numeric(6,2) NULL
+  {field} recorded_by : uuid NOT NULL
+  {field} recorded_at : timestamp(6) with time zone NOT NULL
+  {field} height : numeric(5,1) NULL
+}
+
+medical_record__pregnancy_episodes |o--o{ medical_record__clinical_encounters : pregnancy_episode_id
+medical_record__clinical_encounters ||--o| medical_record__clinical_file_upload_locks : encounter_id
+medical_record__clinical_encounters ||--o{ medical_record__clinical_notes : encounter_id
+medical_record__clinical_encounters ||--o{ medical_record__clinical_service_orders : encounter_id
+medical_record__clinical_encounters ||--o{ medical_record__diagnoses : encounter_id
+medical_record__clinical_encounters ||--o{ medical_record__encounter_amendments : encounter_id
+medical_record__clinical_encounters ||--o{ medical_record__encounter_assignments : encounter_id
+medical_record__clinical_encounters ||--o{ medical_record__external_clinical_references : encounter_id
+medical_record__clinical_encounters ||--o{ medical_record__vital_signs : encounter_id
+
+@enduml

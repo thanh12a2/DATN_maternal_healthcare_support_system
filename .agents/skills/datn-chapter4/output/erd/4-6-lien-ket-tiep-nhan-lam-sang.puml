@@ -1,0 +1,96 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Tiếp nhận và hàng đợi
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 13
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "appointment" {
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} reception_case_id : uuid NULL
+    {field} encounter_id : uuid NULL
+  }
+}
+package "billing" {
+
+  entity "invoices" as billing__invoices #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} appointment_id : uuid NOT NULL
+    {field} encounter_id : uuid NULL
+  }
+}
+package "medical-record" {
+  entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} appointment_id : uuid NOT NULL
+    {field} primary_doctor_id : uuid NOT NULL
+    {field} patient_id : uuid NOT NULL
+  }
+
+}
+package "queue" {
+  entity "queue_journeys" as queue__queue_journeys #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} appointment_id : uuid NOT NULL
+    {field} encounter_id : uuid NOT NULL
+  }
+  entity "stage_tickets" as queue__stage_tickets #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "receptionist" {
+  entity "admissions" as receptionist__admissions #header:326896 {
+    {field} invoice_id : uuid NULL
+    {field} encounter_id : uuid NULL
+    {field} queue_journey_id : uuid NULL
+    {field} queue_ticket_id : uuid NULL
+  }
+  entity "reception_cases" as receptionist__reception_cases #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+queue__queue_journeys ||--o{ queue__stage_tickets : journey_id
+receptionist__reception_cases ||--o| receptionist__admissions : reception_case_id
+receptionist__admissions ..> billing__invoices : invoice_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:330
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:122
+receptionist__admissions ..> medical_record__clinical_encounters : encounter_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:390
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:177
+receptionist__admissions ..> queue__queue_journeys : queue_journey_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:490
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+receptionist__admissions ..> queue__stage_tickets : queue_ticket_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:491
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+appointment__appointments ..> receptionist__reception_cases : reception_case_id → id
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:79
+' services/apps/appointment-service/src/appointments/appointment.service.ts:1227
+
+@enduml

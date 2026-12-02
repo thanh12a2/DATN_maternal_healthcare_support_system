@@ -1,0 +1,150 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/queue/migrations/20261003230000_foundation/migration.sql
+' services/prisma/queue/migrations/20261028223000_add_stage_ticket_room_code/migration.sql
+' services/prisma/queue/migrations/20261103000000_notification_relay_start/migration.sql
+' services/prisma/queue/migrations/20261107160000_overdue_assistance_claim/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 100
+skinparam ranksep 70
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "call_attempts" as queue__call_attempts #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} ticket_id : uuid <<FK>> NOT NULL
+  {field} attempt_number : integer NOT NULL
+  {field} called_at : timestamp(6) with time zone NOT NULL
+  {field} expires_at : timestamp(6) with time zone NOT NULL
+  {field} outcome : character varying(30) NULL
+  {field} caller_account_id : uuid NOT NULL
+  {field} room_code : character varying(50) NULL
+}
+entity "notification_relay_published" as queue__notification_relay_published #header:326896 {
+  {field} event_id : uuid <<PK, FK>> NOT NULL
+  {field} published_at : timestamp(6) with time zone NOT NULL
+}
+entity "notification_relay_settings" as queue__notification_relay_settings #header:326896 {
+  {field} id : integer <<PK>> NOT NULL
+  {field} enabled_from : timestamp(6) with time zone NOT NULL
+}
+entity "queue_audit" as queue__queue_audit #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} event_type : character varying(120) NOT NULL
+  {field} actor_id : uuid NULL
+  {field} ticket_id : uuid NULL
+  {field} reason : character varying(500) NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "queue_journeys" as queue__queue_journeys #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} appointment_id : uuid <<UK>> NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} encounter_id : uuid NOT NULL
+  {field} business_date : date NOT NULL
+  {field} late_minutes : integer NOT NULL
+  {field} late_demoted : boolean NOT NULL
+  {field} state : "JourneyState" NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+entity "queue_outbox" as queue__queue_outbox #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} event_type : character varying(120) NOT NULL
+  {field} aggregate_id : uuid NOT NULL
+  {field} aggregate_version : integer NOT NULL
+  {field} payload : jsonb NOT NULL
+  {field} status : character varying(20) NOT NULL
+  {field} occurred_at : timestamp(6) with time zone NOT NULL
+  {field} published_at : timestamp(6) with time zone NULL
+}
+entity "queue_stages" as queue__queue_stages #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} code : character varying(50) <<UK>> NOT NULL
+  {field} name : character varying(120) NOT NULL
+  {field} active : boolean NOT NULL
+  {field} room_code : character varying(50) NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "stage_tickets" as queue__stage_tickets #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} journey_id : uuid <<FK>> NOT NULL
+  {field} stage_id : uuid <<FK>> NOT NULL
+  {field} source_order_id : uuid <<UK>> NULL
+  {field} business_date : date NOT NULL
+  {field} ordinal : integer NOT NULL
+  {field} ticket_code : character varying(30) NOT NULL
+  {field} state : "TicketState" NOT NULL
+  {field} base_priority : "BasePriority" NOT NULL
+  {field} late_demotion : boolean NOT NULL
+  {field} enqueue_sequence : bigint NOT NULL
+  {field} call_count : integer NOT NULL
+  {field} called_at : timestamp(6) with time zone NULL
+  {field} call_expires_at : timestamp(6) with time zone NULL
+  {field} service_started_at : timestamp(6) with time zone NULL
+  {field} completed_at : timestamp(6) with time zone NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+  {field} room_code : character varying(50) NULL
+  {field} assistance_claimed_by : uuid NULL
+  {field} assistance_claim_expires_at : timestamp(6) with time zone NULL
+  {field} assistance_handled_at : timestamp(6) with time zone NULL
+}
+
+queue__stage_tickets ||--o{ queue__call_attempts : ticket_id
+queue__queue_outbox ||--o| queue__notification_relay_published : event_id
+queue__queue_journeys ||--o{ queue__stage_tickets : journey_id
+queue__queue_stages ||--o{ queue__stage_tickets : stage_id
+
+package "appointment" {
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "medical-record" {
+  entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+queue__queue_outbox ..> queue__stage_tickets : aggregate_id → id
+' services/apps/queue-service/src/queue/queue.service.ts:205
+queue__queue_outbox ..> queue__queue_journeys : aggregate_id → id
+' services/apps/queue-service/src/queue/queue.service.ts:488
+queue__queue_journeys ..> appointment__appointments : appointment_id → id
+' services/apps/queue-service/src/queue/queue.service.ts:20
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+queue__queue_journeys ..> medical_record__clinical_encounters : encounter_id → id
+' services/apps/queue-service/src/queue/queue.service.ts:119
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+queue__queue_audit ..> queue__stage_tickets : ticket_id → id
+' services/apps/queue-service/src/queue/queue.service.ts:29
+queue__queue_outbox ..> queue__notification_relay_settings : occurred_at >= enabled_from
+' services/apps/queue-service/src/queue/notification-outbox.service.ts:9
+' services/libs/platform/src/outbox/notification-relay.ts:30
+
+@enduml

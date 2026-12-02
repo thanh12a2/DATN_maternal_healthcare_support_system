@@ -1,0 +1,63 @@
+' Revision 9057d4d | services/prisma/audit-log/schema.prisma
+' AuditEntry: services/prisma/audit-log/schema.prisma:11 -> audit_entries
+@startuml
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 210
+left to right direction
+
+class "AuditEntry" as audit_log__AuditEntry {
+  id : String
+  eventId : String
+  eventType : String
+  eventVersion : Int
+  sourceService : String
+  aggregateType : String
+  aggregateId : String
+  actorId : String?
+  actorType : String
+  action : String
+  result : String
+  patientId : String?
+  changedFields : String[]
+  sensitivity : String
+  metadata : Json?
+  payloadHash : String
+  occurredAt : DateTime
+  ingestedAt : DateTime
+}
+
+
+package "appointment" {
+  class "AppointmentOutboxEvent" as appointment__AppointmentOutboxEvent {
+    id : String
+  }
+}
+
+appointment__AppointmentOutboxEvent ..> audit_log__AuditEntry : id → eventId
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:26
+' services/apps/audit-log-service/src/audit.service.ts:28
+' services/apps/audit-log-service/src/audit.service.ts:22
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

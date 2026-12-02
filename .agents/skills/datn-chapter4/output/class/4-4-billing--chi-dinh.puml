@@ -1,0 +1,95 @@
+' Revision 9057d4d | services/prisma/billing/schema.prisma
+' ReceptionWorkSignalOutbox: services/prisma/billing/schema.prisma:6 -> reception_work_signal_outbox
+' Invoice: services/prisma/billing/schema.prisma:57 -> invoices
+' InvoiceLine: services/prisma/billing/schema.prisma:85 -> invoice_lines
+' Payment: services/prisma/billing/schema.prisma:104 -> payments
+' PaymentAttempt: services/prisma/billing/schema.prisma:123 -> payment_attempts
+' CreditApproval: services/prisma/billing/schema.prisma:147 -> credit_approvals
+' BillingIdempotencyRecord: services/prisma/billing/schema.prisma:161 -> billing_idempotency_records
+' BillingAuditLog: services/prisma/billing/schema.prisma:173 -> billing_audit_logs
+' BillingOutboxEvent: services/prisma/billing/schema.prisma:184 -> billing_outbox_events
+@startuml
+title Liên kết hóa đơn với ca khám và chỉ định
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+
+class "Invoice" as billing__Invoice {
+  id : String
+  invoiceNumber : String
+  patientId : String
+  appointmentId : String
+  encounterId : String?
+  type : InvoiceType
+  status : InvoiceStatus
+  currency : String
+  subtotalMinor : BigInt
+  totalMinor : BigInt
+  paidMinor : BigInt
+  balanceMinor : BigInt
+  sourceVersion : BigInt
+  dueAt : DateTime?
+  paidAt : DateTime?
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  lines : InvoiceLine[]
+  payment : Payment?
+  paymentAttempts : PaymentAttempt[]
+  credits : CreditApproval[]
+}
+class "InvoiceLine" as billing__InvoiceLine {
+  id : String
+  invoiceId : String
+  lineNo : Int
+  source : LineSource
+  sourceReferenceId : String
+  serviceId : String
+  descriptionSnapshot : String
+  quantity : Int
+  unitAmountMinor : BigInt
+  lineAmountMinor : BigInt
+  priceReferenceId : String?
+  performedAt : DateTime?
+  createdAt : DateTime
+  invoice : Invoice
+}
+
+  class "ClinicalEncounter" as medical_record__ClinicalEncounter <<medical-record>> {
+    id : String
+  }
+  class "ClinicalServiceOrder" as medical_record__ClinicalServiceOrder <<medical-record>> {
+    id : String
+  }
+
+billing__Invoice ..> medical_record__ClinicalEncounter : encounterId → id
+' services/apps/billing-service/src/billing/billing.service.ts:612
+' services/apps/billing-service/src/billing/billing.service.ts:602
+billing__InvoiceLine ..> medical_record__ClinicalServiceOrder : sourceReferenceId → id [PERFORMED_SERVICE]
+' frontend/src/modules/doctor/components/DoctorClinicalServiceOrders.tsx:218
+' services/apps/billing-service/src/billing/billing.service.ts:621
+' services/apps/billing-service/src/billing/billing.service.ts:722
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

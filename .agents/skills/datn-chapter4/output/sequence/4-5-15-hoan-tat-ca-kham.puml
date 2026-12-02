@@ -1,0 +1,79 @@
+' UC-15 | 4.5.15 | Bác sĩ hoàn tất ca khám
+' Reviewed revision 9057d4d
+' frontend/src/modules/doctor/components/DoctorEncounterActions.tsx
+' frontend/src/services/clinical.ts
+' services/apps/medical-record-service/src/medical/medical.controller.ts
+' services/apps/medical-record-service/src/medical/medical.service.ts
+' services/apps/medical-record-service/src/database/prisma.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "DOCTOR" as u
+boundary DoctorEncounterActions as ui
+participant kong as kong
+control MedicalController as api
+control MedicalDomainService as svc
+entity MedicalPrismaService as db
+
+autonumber "0:"
+u -> ui : Xác nhận hoàn tất
+opt state === IN_PROGRESS
+  ui -> kong : Gọi POST /api/medical-records/encounters/:id/ready-for-review
+  kong -> api : Chuyển POST /encounters/:id/ready-for-review\nMedicalController.ready
+  api -> svc : Gọi ready(id, b.expectedVersion, a.userId, a.role)
+  alt Còn kết quả chờ xác minh
+    svc -->> api : Ném ConflictException · REQUIRED_RESULTS_PENDING
+    api -->> kong : Trả HTTP 409 Conflict · REQUIRED_RESULTS_PENDING
+    kong -->> ui : Chuyển HTTP 409 Conflict · REQUIRED_RESULTS_PENDING
+  else Đủ điều kiện
+    svc -> svc : Gọi transition(... READY_FOR_REVIEW)
+    svc -> db : Ghi ClinicalEncounter
+    svc -->> api : Trả { data: { state, version } }
+    api -->> kong : Trả READY_FOR_REVIEW
+    kong -->> ui : Chuyển READY_FOR_REVIEW
+  end
+end
+opt Ca sẵn sàng và có expectedVersion
+  ui -> kong ++ : Gọi POST /api/medical-records/encounters/:id/finalize
+  kong -> api ++ : Chuyển POST /encounters/:id/finalize\nMedicalController.finalize
+  api -> svc ++ : Gọi finalize(id, b.expectedVersion, a.userId, a.role)
+  svc -> svc : Gọi transition(... FINALIZED, 'medical.encounter_finalized.v1')
+  svc -> db : Ghi ClinicalEncounter và outbox
+  svc -->> api -- : Trả { data }
+  api -->> kong -- : Trả FINALIZED
+  kong -->> ui -- : Chuyển FINALIZED
+end
+@enduml

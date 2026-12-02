@@ -1,0 +1,100 @@
+' UC-03 | 4.5.3 | Thai phụ cập nhật hồ sơ hành chính
+' Reviewed revision 9057d4d
+' frontend/src/modules/patient/pages/PatientProfilePage.tsx
+' frontend/src/services/patient.ts
+' services/apps/patient-service/src/patients/patients.service.ts
+' services/apps/patient-service/src/patients/patients.controller.ts
+' services/apps/patient-service/src/database/patient-database.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "PATIENT" as u
+boundary PatientProfilePage as ui
+participant kong as kong
+control PatientsController as api
+control PatientsService as svc
+entity PatientDatabaseService as db
+
+autonumber "0:"
+u -> ui : Mở hồ sơ
+ui -> kong : Gọi GET /api/patients/me
+kong -> api : Chuyển GET /patients/me\nPatientsController.me
+api -> svc : Gọi getMe(request.patientAuth!)
+svc -> db : Gọi patient.findUnique({ where: { authAccountId } })
+alt Có hồ sơ
+  svc -->> api : Trả presentPatient(patient, this.crypto)
+  api -->> kong : Trả HTTP 200 OK · Hồ sơ bệnh nhân { data }
+  kong -->> ui : Chuyển HTTP 200 OK · Hồ sơ bệnh nhân { data }
+else PATIENT_PROFILE_NOT_FOUND
+  svc -->> api : Ném DomainException('PATIENT_PROFILE_NOT_FOUND')
+  api -->> kong : Trả HTTP 404 Not Found · PATIENT_PROFILE_NOT_FOUND
+  kong -->> ui : Chuyển HTTP 404 Not Found · PATIENT_PROFILE_NOT_FOUND
+  ui -> ui : Gọi setIsNewProfile(true)
+end
+u -> ui : Lưu hồ sơ
+ui -> kong : Gọi PUT /api/patients/me
+kong -> api : Chuyển PUT /patients/me\nPatientsController.upsert
+api -> svc : Gọi upsertMe(dto, request.patientAuth!, request.requestId)
+svc -> db : Gọi patient.findUnique({ where: { authAccountId } })
+alt !current
+  svc -> svc : Gọi createOwn(data, auth, requestId)
+  svc -->> api : Trả { created: true, data }
+  api -->> kong : Trả HTTP 201 Created · Hồ sơ vừa tạo { data }
+  kong -->> ui : Chuyển HTTP 201 Created · Hồ sơ vừa tạo { data }
+else same(current, data)
+  svc -->> api : Trả { created: false, data }
+  api -->> kong : Trả HTTP 200 OK · Hồ sơ đã lưu { data }
+  kong -->> ui : Chuyển HTTP 200 OK · Hồ sơ đã lưu { data }
+else Thay đổi hồ sơ
+  alt dto.version === undefined
+    svc -->> api : Trả VERSION_REQUIRED
+    api -->> kong : Trả HTTP 409 Conflict · VERSION_REQUIRED
+    kong -->> ui : Chuyển HTTP 409 Conflict · VERSION_REQUIRED
+  else Có version
+    svc -> db : Gọi $transaction → patient.updateMany
+    alt changed.count !== 1
+      svc -->> api : Trả CONCURRENT_UPDATE
+      api -->> kong : Trả HTTP 409 Conflict · CONCURRENT_UPDATE
+      kong -->> ui : Chuyển HTTP 409 Conflict · CONCURRENT_UPDATE
+    else Cập nhật xong
+      svc -> db : Gọi patientAuditLog.create(... eventType: patient.updated)
+      svc -->> api : Trả { created: false, data }
+      api -->> kong : Trả HTTP 200 OK · Hồ sơ đã cập nhật { data }
+      kong -->> ui : Chuyển HTTP 200 OK · Hồ sơ đã cập nhật { data }
+    end
+  end
+end
+@enduml

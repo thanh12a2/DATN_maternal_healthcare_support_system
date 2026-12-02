@@ -1,0 +1,85 @@
+' Revision 9057d4d | Diagram sources: services/prisma/
+' Scope: patient, appointment, receptionist, queue, medical-record, billing.
+@startuml
+title Hóa đơn, thanh toán và tín hiệu tiếp đón
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 13
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 130
+top to bottom direction
+
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    id : String
+    holds : SlotHold[]
+    patientId : String
+    assignedDoctorId : String
+    serviceId : String
+  }
+
+}
+package "receptionist" {
+
+  class "Admission" as receptionist__Admission {
+    id : String
+    receptionCase : ReceptionCase
+    invoiceId : String?
+    encounterId : String?
+    queueJourneyId : String?
+    queueTicketId : String?
+  }
+}
+package "billing" {
+  class "Invoice" as billing__Invoice {
+    id : String
+    payment : Payment?
+    appointmentId : String
+    encounterId : String?
+  }
+  class "Payment" as billing__Payment {
+    id : String
+    invoice : Invoice
+  }
+}
+
+billing__Invoice "1" -- "0..1" billing__Payment : payment / invoice
+
+package "billing" {
+  class "ReceptionWorkSignalOutbox" as billing__ReceptionWorkSignalOutbox {
+  }
+}
+
+receptionist__Admission ..> billing__Invoice : invoiceId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:330
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:122
+billing__Invoice ..> appointment__Appointment : appointmentId → id
+' services/apps/billing-service/src/billing/billing.service.ts:89
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:122
+billing__Invoice ..> billing__ReceptionWorkSignalOutbox : trigger / invoices
+' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql:20
+' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql:10
+billing__Payment ..> billing__ReceptionWorkSignalOutbox : trigger / payments
+' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql:19
+' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql:10
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

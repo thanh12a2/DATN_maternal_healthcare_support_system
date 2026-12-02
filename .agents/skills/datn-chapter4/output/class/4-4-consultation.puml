@@ -1,0 +1,142 @@
+' Revision 9057d4d | services/prisma/consultation/schema.prisma
+' ConsultationThread: services/prisma/consultation/schema.prisma:31 -> consultation_threads
+' ConsultationReadReceipt: services/prisma/consultation/schema.prisma:54 -> consultation_read_receipts
+' ConsultationMessage: services/prisma/consultation/schema.prisma:65 -> consultation_messages
+' ConsultationAssignment: services/prisma/consultation/schema.prisma:83 -> consultation_assignments
+' ConsultationOutbox: services/prisma/consultation/schema.prisma:97 -> consultation_outbox
+' ConsultationEscalation: services/prisma/consultation/schema.prisma:109 -> consultation_escalations
+@startuml
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 130
+top to bottom direction
+
+class "ConsultationThread" as consultation__ConsultationThread {
+  id : String
+  patientId : String
+  appointmentId : String?
+  subject : String
+  status : ConsultationStatus
+  assignedDoctorId : String?
+  lastSequenceNo : BigInt
+  lastMessageAt : DateTime?
+  createdByAccountId : String
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  messages : ConsultationMessage[]
+  assignments : ConsultationAssignment[]
+  escalations : ConsultationEscalation[]
+  readReceipts : ConsultationReadReceipt[]
+}
+class "ConsultationReadReceipt" as consultation__ConsultationReadReceipt {
+  threadId : String
+  accountId : String
+  lastReadSequence : BigInt
+  updatedAt : DateTime
+  thread : ConsultationThread
+}
+class "ConsultationMessage" as consultation__ConsultationMessage {
+  id : String
+  threadId : String
+  sequenceNo : BigInt
+  senderAccountId : String
+  senderType : String
+  clientMessageId : String
+  body : String
+  bodyHash : String
+  sentAt : DateTime
+  thread : ConsultationThread
+}
+class "ConsultationAssignment" as consultation__ConsultationAssignment {
+  id : String
+  threadId : String
+  doctorId : String
+  status : AssignmentStatus
+  assignedBy : String
+  assignedAt : DateTime
+  endedAt : DateTime?
+  thread : ConsultationThread
+}
+class "ConsultationOutbox" as consultation__ConsultationOutbox {
+  id : String
+  eventType : String
+  aggregateId : String
+  payload : Json
+  status : String
+  occurredAt : DateTime
+}
+class "ConsultationEscalation" as consultation__ConsultationEscalation {
+  id : String
+  threadId : String
+  reasonCode : String
+  detail : String?
+  status : EscalationStatus
+  raisedByAccountId : String
+  raisedAt : DateTime
+  acknowledgedByAccountId : String?
+  acknowledgedAt : DateTime?
+  resolvedByAccountId : String?
+  resolvedAt : DateTime?
+  resolutionNote : String?
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  thread : ConsultationThread
+}
+
+consultation__ConsultationThread "1" -- "0..*" consultation__ConsultationMessage : messages / thread
+consultation__ConsultationThread "1" -- "0..*" consultation__ConsultationAssignment : assignments / thread
+consultation__ConsultationThread "1" -- "0..*" consultation__ConsultationEscalation : escalations / thread
+consultation__ConsultationThread "1" -- "0..*" consultation__ConsultationReadReceipt : readReceipts / thread
+
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    id : String
+  }
+}
+package "doctor" {
+  class "Doctor" as doctor__Doctor {
+    id : String
+  }
+}
+package "patient" {
+  class "Patient" as patient__Patient {
+    id : String
+  }
+}
+
+consultation__ConsultationOutbox ..> consultation__ConsultationThread : aggregateId → id
+' services/apps/consultation-service/src/consultation.service.ts:144
+consultation__ConsultationThread ..> patient__Patient : patientId → id
+' services/apps/consultation-service/src/consultation.controller.ts:47
+' services/apps/consultation-service/src/consultation.service.ts:34
+consultation__ConsultationThread ..> appointment__Appointment : appointmentId → id
+' services/apps/consultation-service/src/consultation.controller.ts:52
+' services/apps/consultation-service/src/consultation.service.ts:35
+consultation__ConsultationThread ..> doctor__Doctor : assignedDoctorId → id
+' services/apps/consultation-service/src/consultation.controller.ts:54
+' services/apps/consultation-service/src/consultation.service.ts:40
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

@@ -1,0 +1,136 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/doctor/migrations/20260901090000_doctor_foundation/migration.sql
+' services/prisma/doctor/migrations/20261003220000_add_consultation_rank/migration.sql
+' services/prisma/doctor/migrations/20261028223000_add_clinic_rooms/migration.sql
+' services/prisma/doctor/migrations/20261030220000_add_specialty_slug/migration.sql
+' services/prisma/doctor/migrations/20261030230000_add_specialty_overview/migration.sql
+' services/prisma/doctor/migrations/20261101220000_add_consultation_ranks_table/migration.sql
+' services/prisma/doctor/migrations/20261121160000_doctor_photo_storage/migration.sql
+' services/prisma/doctor/migrations/20261122090000_doctor_soft_delete/migration.sql
+' services/prisma/doctor/migrations/20261124090000_doctor_leave_requests/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+title Hồ sơ, chuyên khoa và định danh
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "audit_records" as doctor__audit_records #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} event_type : character varying(100) NOT NULL
+  {field} actor_id : uuid NULL
+  {field} doctor_id : uuid <<FK>> NULL
+  {field} resource_id : uuid NULL
+  {field} request_id : uuid NULL
+  {field} details : jsonb NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+
+entity "consultation_ranks" as doctor__consultation_ranks #header:326896 {
+  {field} code : "DoctorConsultationRank" <<PK>> NOT NULL
+  {field} name : character varying(120) NOT NULL
+  {field} short_name : character varying(50) NOT NULL
+  {field} experience_years_min : integer NOT NULL
+  {field} sort_order : integer NOT NULL
+  {field} status : character varying(20) NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+
+entity "doctor_profiles" as doctor__doctor_profiles #header:326896 {
+  {field} doctor_id : uuid <<PK, FK>> NOT NULL
+  {field} full_name : character varying(150) NOT NULL
+  {field} biography : character varying(2000) NULL
+  {field} practice_start_year : integer NULL
+  {field} languages : text[] NOT NULL
+  {field} photo_url : character varying(2048) NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+  {field} photo_storage_key : character varying(500) NULL
+}
+
+entity "doctor_specialties" as doctor__doctor_specialties #header:326896 {
+  {field} doctor_id : uuid <<PK, FK>> NOT NULL
+  {field} specialty_id : uuid <<PK, FK>> NOT NULL
+  {field} is_primary : boolean NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "doctors" as doctor__doctors #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} account_id : uuid <<UK>> NOT NULL
+  {field} license_number : character varying(50) <<UK>> NOT NULL
+  {field} status : "DoctorStatus" NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+  {field} consultation_rank : "DoctorConsultationRank" <<FK>> NOT NULL
+  {field} deleted_at : timestamp(6) with time zone NULL
+}
+entity "outbox_events" as doctor__outbox_events #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} event_type : character varying(100) NOT NULL
+  {field} aggregate_type : character varying(100) NOT NULL
+  {field} aggregate_id : uuid <<FK>> NOT NULL
+  {field} aggregate_version : integer NOT NULL
+  {field} correlation_id : uuid NULL
+  {field} payload : jsonb NOT NULL
+  {field} status : character varying(20) NOT NULL
+  {field} attempts : integer NOT NULL
+  {field} occurred_at : timestamp(6) with time zone NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "specialties" as doctor__specialties #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} code : character varying(50) <<UK>> NOT NULL
+  {field} name : character varying(120) NOT NULL
+  {field} description : character varying(1000) NULL
+  {field} status : "SpecialtyStatus" NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+  {field} slug : character varying(160) <<UK>> NULL
+  {field} overview : jsonb NULL
+}
+
+doctor__doctors |o--o{ doctor__audit_records : doctor_id
+doctor__doctors ||--o| doctor__doctor_profiles : doctor_id
+doctor__doctors ||--o{ doctor__doctor_specialties : doctor_id
+doctor__specialties ||--o{ doctor__doctor_specialties : specialty_id
+doctor__consultation_ranks ||--o{ doctor__doctors : consultation_rank
+doctor__doctors ||--o{ doctor__outbox_events : aggregate_id
+
+package "auth" {
+  entity "accounts" as auth__accounts #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+doctor__doctors ..> auth__accounts : account_id → id
+' services/apps/doctor-service/src/doctors/doctor.service.ts:226
+' services/apps/doctor-service/src/doctors/doctor.service.ts:546
+' services/apps/doctor-service/src/doctors/doctor.service.ts:254
+
+@enduml

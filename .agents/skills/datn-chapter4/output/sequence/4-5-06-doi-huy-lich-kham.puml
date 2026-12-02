@@ -1,0 +1,81 @@
+' UC-06 | 4.5.6 | Lễ tân đổi hoặc hủy lịch khám
+' Reviewed revision 9057d4d
+' frontend/src/services/receptionDesk.ts
+' services/apps/appointment-service/src/appointments/appointment.controller.ts
+' services/apps/appointment-service/src/appointments/appointment.service.ts
+' frontend/src/modules/receptionist/pages/ReceptionistWorkspacePage.tsx
+' services/apps/appointment-service/src/database/prisma.service.ts
+' services/libs/platform/src/grpc/reception-work-access.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "RECEPTIONIST" as u
+boundary ReceptionistWorkspacePage as ui
+participant kong as kong
+control AppointmentController as api
+control ReceptionWorkAccess as work
+control AppointmentDomainService as svc
+entity AppointmentPrismaService as db
+
+autonumber "0:"
+u -> ui : Chọn đổi hoặc hủy lịch
+alt Đổi lịch
+  ui -> kong ++ : Gọi POST /api/appointment/slot-holds
+  kong -> api ++ : Chuyển POST /slot-holds\nAppointmentController.hold
+  api -> svc ++ : Gọi createHold(d, a, k)
+  svc -->> api -- : Trả SlotHold
+  api -->> kong -- : Trả HTTP 201 Created · SlotHold
+  kong -->> ui -- : Chuyển HTTP 201 Created · SlotHold
+  ui -> kong ++ : Gọi POST /api/appointment/appointments/:id/reschedule
+  kong -> api ++ : Chuyển POST /appointments/:id/reschedule\nAppointmentController.reschedule
+  api -> work ++ : Gọi run(id, a.userId, action)
+  work -> svc ++ : Gọi reschedule(id, d, a, k)
+  svc -> db : Gọi $transaction → appointment.updateMany, slotHold.update
+  svc -->> work -- : Trả Appointment
+  work -->> api -- : Trả Appointment
+  api -->> kong -- : Trả Appointment
+  kong -->> ui -- : Chuyển Appointment
+else Hủy lịch
+  ui -> kong ++ : Gọi POST /api/appointment/appointments/:id/cancel
+  kong -> api ++ : Chuyển POST /appointments/:id/cancel\nAppointmentController.cancel
+  api -> work ++ : Gọi run(id, a.userId, action)
+  work -> svc ++ : Gọi cancel(id, d, a, k)
+  svc -->> work -- : Trả Appointment
+  work -->> api -- : Trả Appointment
+  api -->> kong -- : Trả Appointment (CANCELLED)
+  kong -->> ui -- : Chuyển Appointment (CANCELLED)
+end
+@enduml

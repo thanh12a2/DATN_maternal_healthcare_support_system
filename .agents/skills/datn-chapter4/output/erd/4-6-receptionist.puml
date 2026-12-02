@@ -1,0 +1,237 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/receptionist/migrations/20260902000100_receptionist_foundation/migration.sql
+' services/prisma/receptionist/migrations/20260902000200_expand_receptionist_profile/migration.sql
+' services/prisma/receptionist/migrations/20261003232000_admission_grpc_saga/migration.sql
+' services/prisma/receptionist/migrations/20261107180000_reception_work_claim/migration.sql
+' services/prisma/receptionist/migrations/20261109120000_reception_work_signals/migration.sql
+' services/prisma/receptionist/migrations/20261109150000_admission_completion_notice/migration.sql
+' services/prisma/receptionist/migrations/20261129100000_reception_work_inbox/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 200
+skinparam ranksep 260
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "admission_status_history" as receptionist__admission_status_history #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} admission_id : uuid <<FK>> NOT NULL
+  {field} from_status : "AdmissionStatus" NOT NULL
+  {field} to_status : "AdmissionStatus" NOT NULL
+  {field} step : "AdmissionStep" NOT NULL
+  {field} actor_id : uuid NULL
+  {field} reason_code : character varying(100) NULL
+  {field} occurred_at : timestamp(6) with time zone NOT NULL
+}
+entity "admissions" as receptionist__admissions #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} reception_case_id : uuid <<FK, UK>> NOT NULL
+  {field} status : "AdmissionStatus" NOT NULL
+  {field} current_step : "AdmissionStep" NOT NULL
+  {field} invoice_id : uuid NULL
+  {field} payment_id : uuid NULL
+  {field} medical_record_id : uuid NULL
+  {field} queue_ticket_id : uuid NULL
+  {field} appointment_checked_in_at : timestamp(6) with time zone NULL
+  {field} last_error_code : character varying(100) NULL
+  {field} retry_count : integer NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+  {field} completed_at : timestamp(6) with time zone NULL
+  {field} encounter_id : uuid NULL
+  {field} queue_journey_id : uuid NULL
+  {field} queue_ticket_code : character varying(100) NULL
+  {field} queue_room_code : character varying(100) NULL
+  {field} notification_dismissed_at : timestamp(6) with time zone NULL
+}
+entity "identity_verifications" as receptionist__identity_verifications #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} reception_case_id : uuid <<FK>> NOT NULL
+  {field} method : "IdentityVerificationMethod" NOT NULL
+  {field} result : "IdentityVerificationResult" NOT NULL
+  {field} reason_code : character varying(50) NULL
+  {field} note : character varying(500) NULL
+  {field} verified_fields : text[] NOT NULL
+  {field} performed_by_account_id : uuid NOT NULL
+  {field} performed_at : timestamp(6) with time zone NOT NULL
+}
+entity "reception_appointment_operations" as receptionist__reception_appointment_operations #header:326896 {
+  {field} appointment_id : uuid <<PK>> NOT NULL
+  {field} token : uuid <<UK>> NOT NULL
+  {field} account_id : uuid NOT NULL
+  {field} started_at : timestamp(6) with time zone NOT NULL
+}
+entity "reception_audit_logs" as receptionist__reception_audit_logs #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} event_type : character varying(100) NOT NULL
+  {field} actor_id : uuid NOT NULL
+  {field} receptionist_id : uuid NULL
+  {field} case_id : uuid NULL
+  {field} admission_id : uuid NULL
+  {field} changed_fields : text[] NOT NULL
+  {field} reason_code : character varying(100) NULL
+  {field} request_id : uuid NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "reception_cases" as receptionist__reception_cases #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} type : "ReceptionCaseType" NOT NULL
+  {field} appointment_id : uuid NULL
+  {field} patient_id : uuid NOT NULL
+  {field} status : "ReceptionCaseStatus" NOT NULL
+  {field} arrival_at : timestamp(6) with time zone NOT NULL
+  {field} scheduled_start_at_snapshot : timestamp(6) with time zone NULL
+  {field} appointment_type_snapshot : character varying(50) NULL
+  {field} opened_by_account_id : uuid NOT NULL
+  {field} last_handled_by_account_id : uuid NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+  {field} work_claimed_by : uuid NULL
+  {field} work_claim_expires_at : timestamp(6) with time zone NULL
+  {field} work_running_token : uuid NULL
+  {field} work_running_at : timestamp(6) with time zone NULL
+}
+entity "reception_idempotency_records" as receptionist__reception_idempotency_records #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} actor_id : uuid NOT NULL
+  {field} operation : character varying(100) NOT NULL
+  {field} idempotency_key : uuid NOT NULL
+  {field} request_hash : character(64) NOT NULL
+  {field} resource_id : uuid NULL
+  {field} response_status : integer NOT NULL
+  {field} expires_at : timestamp(6) with time zone NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "reception_work_inbox" as receptionist__reception_work_inbox #header:326896 {
+  {field} account_id : uuid <<PK>> NOT NULL
+  {field} read_before : timestamp(6) with time zone NULL
+  {field} hidden_before : timestamp(6) with time zone NULL
+}
+entity "reception_work_signal_outbox" as receptionist__reception_work_signal_outbox #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} category : character varying(20) NOT NULL
+  {field} occurred_at : timestamp with time zone NOT NULL
+  {field} available_at : timestamp with time zone NOT NULL
+}
+entity "receptionist_profiles" as receptionist__receptionist_profiles #header:326896 {
+  {field} receptionist_id : uuid <<PK, FK>> NOT NULL
+  {field} full_name : character varying(150) NOT NULL
+  {field} work_phone : character varying(20) NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+  {field} login_email : character varying(255) <<UK>> NULL
+  {field} address : character varying(500) NULL
+  {field} department : character varying(100) NULL
+  {field} gender : "ReceptionistGender" NULL
+  {field} avatar_url : character varying(2048) NULL
+}
+entity "receptionists" as receptionist__receptionists #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} account_id : uuid <<UK>> NOT NULL
+  {field} employee_code : character varying(30) <<UK>> NOT NULL
+  {field} status : "ReceptionistStatus" NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_by_account_id : uuid NOT NULL
+  {field} updated_by_account_id : uuid NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+
+receptionist__admissions ||--o{ receptionist__admission_status_history : admission_id
+receptionist__reception_cases ||--o| receptionist__admissions : reception_case_id
+receptionist__reception_cases ||--o{ receptionist__identity_verifications : reception_case_id
+receptionist__receptionists ||--o| receptionist__receptionist_profiles : receptionist_id
+
+package "appointment" {
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "billing" {
+  entity "invoices" as billing__invoices #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "medical-record" {
+  entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "queue" {
+  entity "queue_journeys" as queue__queue_journeys #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+  entity "stage_tickets" as queue__stage_tickets #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+receptionist__reception_audit_logs ..> receptionist__reception_cases : case_id → id
+' services/apps/receptionist-service/src/admission/reception-work.service.ts:78
+receptionist__reception_cases ..> appointment__appointments : appointment_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:38
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:74
+receptionist__reception_cases ..> patient__patients : patient_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:39
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:107
+receptionist__admissions ..> billing__invoices : invoice_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:330
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:122
+receptionist__admissions ..> medical_record__clinical_encounters : encounter_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:390
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:177
+receptionist__admissions ..> queue__queue_journeys : queue_journey_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:490
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+receptionist__admissions ..> queue__stage_tickets : queue_ticket_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:491
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+receptionist__reception_cases ..> receptionist__reception_work_signal_outbox : trigger / reception_cases
+' services/prisma/receptionist/migrations/20261109120000_reception_work_signals/migration.sql:22
+' services/prisma/receptionist/migrations/20261109120000_reception_work_signals/migration.sql:10
+receptionist__admissions ..> receptionist__reception_work_signal_outbox : trigger / admissions
+' services/prisma/receptionist/migrations/20261109120000_reception_work_signals/migration.sql:23
+' services/prisma/receptionist/migrations/20261109120000_reception_work_signals/migration.sql:10
+receptionist__reception_work_inbox ..> receptionist__reception_cases : readBefore lọc updatedAt
+' services/apps/receptionist-service/src/admission/reception-work.service.ts:49
+' services/apps/receptionist-service/src/admission/reception-work.service.ts:42
+receptionist__reception_work_inbox ..> receptionist__reception_work_signal_outbox : updateInbox
+' services/apps/receptionist-service/src/admission/reception-work.service.ts:62
+' services/apps/receptionist-service/src/admission/reception-work.service.ts:63
+receptionist__reception_appointment_operations ..> receptionist__reception_cases : token → work_running_token
+' services/apps/receptionist-service/src/admission/reception-work.service.ts:25
+' services/apps/receptionist-service/src/admission/reception-work.service.ts:28
+receptionist__reception_idempotency_records ..> receptionist__receptionists : resource_id → id
+' services/apps/receptionist-service/src/receptionists/receptionists.service.ts:269
+' services/apps/receptionist-service/src/receptionists/receptionists.service.ts:290
+
+@enduml

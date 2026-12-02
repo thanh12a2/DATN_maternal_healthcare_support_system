@@ -1,0 +1,55 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Đơn thuốc và danh mục thuốc
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "prescription" {
+  entity "medication_catalog" as prescription__medication_catalog #header:326896 {
+    {field} code : character varying(100) NOT NULL
+  }
+  entity "prescription_items" as prescription__prescription_items #header:326896 {
+    {field} medication_code : character varying(100) NULL
+  }
+  entity "prescriptions" as prescription__prescriptions #header:326896 {
+    {field} encounter_id : uuid NOT NULL
+    {field} supersedes_prescription_id : uuid NULL
+    {field} id : uuid <<PK>> NOT NULL
+    {field} patient_id : uuid NOT NULL
+    {field} prescribing_doctor_id : uuid NOT NULL
+  }
+}
+
+prescription__prescriptions ||--o{ prescription__prescription_items : prescription_id
+prescription__prescription_items ..> prescription__medication_catalog : medication_code → code
+' services/apps/prescription-service/src/medications/medication-catalog.service.ts:194
+' services/apps/prescription-service/src/prescription.service.ts:55
+prescription__prescriptions ..> prescription__prescriptions : supersedes_prescription_id → id
+' services/apps/prescription-service/src/patient-medication-schedule.service.ts:42
+
+@enduml

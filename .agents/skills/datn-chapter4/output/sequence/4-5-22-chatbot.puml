@@ -1,0 +1,66 @@
+' UC-22 | 4.5.22 | Thai phụ hỏi trợ lý chăm sóc thai sản
+' Reviewed revision 9057d4d
+' frontend/src/modules/patient/components/chatbot/ChatbotWidget.tsx
+' frontend/src/services/chatbot.ts
+' README.md
+' frontend/src/modules/patient/components/chatbot/ChatbotLauncher.tsx
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "PATIENT" as u
+boundary ChatbotWidget as ui
+control sendChatMessage as client
+participant CHATBOT_BASE_URL as bot
+
+autonumber "0:"
+u -> ui : Gửi câu hỏi
+ui -> client ++ : Gọi sendChatMessage(trimmed, options)
+client -> bot ++ : Gọi fetch(POST ${CHATBOT_BASE_URL}/api/chat)
+bot -->> client -- : Trả HTTP response · status, body
+opt response.status === 401 và có refreshAccessToken
+  client -> client : Gọi options.refreshAccessToken()
+  opt refreshed
+    client -> bot ++ : Gọi fetch(POST ${CHATBOT_BASE_URL}/api/chat)
+    bot -->> client -- : Trả HTTP response · status, body
+  end
+end
+alt Phản hồi hợp lệ
+  client -->> ui : Trả ChatbotResponse
+  ui -> ui : Gọi saveChatSession(userId, nextSession)
+else Dịch vụ hoặc phản hồi lỗi
+  client -->> ui : Trả ChatbotRequestError
+end
+deactivate client
+@enduml

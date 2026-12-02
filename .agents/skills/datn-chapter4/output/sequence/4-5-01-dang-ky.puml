@@ -1,0 +1,86 @@
+' UC-01 | 4.5.1 | Thai phụ đăng ký tài khoản
+' Reviewed revision 9057d4d
+' frontend/src/services/auth.ts
+' services/apps/auth-service/src/auth/auth.service.ts
+' frontend/src/shared/components/auth/RegisterForm.tsx
+' frontend/src/shared/pages/AuthPage.tsx
+' frontend/src/app/AuthSessionProvider.tsx
+' services/apps/auth-service/src/auth/auth.controller.ts
+' services/apps/auth-service/src/accounts/accounts.repository.ts
+' services/apps/auth-service/src/security/password-hasher.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "Người dùng chưa xác thực" as u
+boundary RegisterForm as ui
+boundary AuthSessionProvider as session
+participant kong as kong
+control AuthController as api
+control AuthService as svc
+control AccountsRepository as repo
+control PasswordHasherService as hash
+
+autonumber "0:"
+u -> ui : Gửi form
+ui -> session : Gọi signUp(values)
+session -> kong : Gọi POST /auth/register · { email, password }
+kong -> api : Chuyển POST /auth/register\nAuthController.register
+api -> svc : Gọi register(registerDto)
+svc -> svc : Gọi normalizeEmail(registerDto.email)
+svc -> hash ++ : Gọi hashPassword(registerDto.password)
+hash -->> svc -- : Trả passwordHash
+svc -> repo : Gọi createAccountWithCredential(..., role: PATIENT)
+alt Tạo tài khoản thành công
+  repo -->> svc : Trả registeredAccount
+  svc -->> api : Trả { user: registeredAccount }
+  api -->> kong : Trả HTTP 201 Created · { user }
+  kong -->> session : Chuyển HTTP 201 Created · { user }
+else isUniqueConstraintError(error)
+  repo -->> svc : Trả Lỗi unique
+  svc -->> api : Ném ConflictException('Account already exists')
+  api -->> kong : Trả HTTP 409 Conflict · Account already exists
+  kong -->> session : Chuyển HTTP 409 Conflict · Account already exists
+end
+opt POST /auth/register thành công
+  session -> kong ++ : Gọi POST /auth/login · { email, password }
+  kong -> api ++ : Chuyển POST /auth/login\nAuthController.login
+  api -> svc ++ : Gọi login(loginDto)
+  svc -->> api -- : Trả accessToken, refreshToken, user
+  api -->> kong -- : Trả HTTP 200 OK · LoginResponse
+  kong -->> session -- : Chuyển HTTP 200 OK · LoginResponse
+  session -> session : Gọi commit({ ...next, remember: true })
+end
+@enduml

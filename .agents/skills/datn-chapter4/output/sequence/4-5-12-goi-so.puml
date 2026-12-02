@@ -1,0 +1,69 @@
+' UC-12 | 4.5.12 | Nhân viên gọi số và cập nhật hàng chờ
+' Reviewed revision 9057d4d
+' frontend/src/services/operations.ts
+' services/apps/queue-service/src/queue/queue.controller.ts
+' services/apps/queue-service/src/queue/queue.service.ts
+' frontend/src/modules/doctor/pages/DoctorWorkspacePage.tsx
+' services/apps/queue-service/src/database/prisma.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "DOCTOR" as u
+boundary DoctorWorkspacePage as ui
+participant kong as kong
+control QueueController as api
+control QueueDomainService as svc
+entity QueuePrismaService as db
+
+autonumber "0:"
+u -> ui : Gọi lượt tiếp theo
+ui -> kong : Gọi POST /api/queue/stages/:stageId/call-next
+kong -> api : Chuyển POST /stages/:stageId/call-next\nQueueController.call
+api -> api : Gọi assertClinicalRole(a)
+api -> svc : Gọi callNext(id, a.userId, b?.overrideTicketId, b?.reason)
+svc -> db : Gọi stageTicket.findFirst(... state: WAITING)
+alt Có StageTicket
+  svc -> db : Gọi stageTicket.updateMany(... state: CALLED), callAttempt.create(...)
+  svc -->> api : Trả ticket
+  api -> svc : Gọi notifyTicketChange(ticket.id, 'queue.ticket_called.v1')
+  api -->> kong : Trả ticket
+  kong -->> ui : Chuyển ticket
+else !ticket
+  svc -->> api : Trả null
+  api -->> kong : Trả null
+  kong -->> ui : Chuyển null
+end
+@enduml

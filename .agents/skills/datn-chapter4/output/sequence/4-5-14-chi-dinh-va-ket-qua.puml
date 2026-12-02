@@ -1,0 +1,83 @@
+' UC-14 | 4.5.14 | Bác sĩ chỉ định dịch vụ và xác nhận kết quả
+' Reviewed revision 9057d4d
+' frontend/src/services/clinical.ts
+' services/apps/medical-record-service/src/medical/medical.controller.ts
+' services/apps/medical-record-service/src/medical/medical.service.ts
+' frontend/src/modules/doctor/components/DoctorClinicalServiceOrders.tsx
+' services/apps/medical-record-service/src/database/prisma.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "DOCTOR" as u
+boundary DoctorClinicalServiceOrders as ui
+participant kong as kong
+control MedicalController as api
+control MedicalDomainService as svc
+entity MedicalPrismaService as db
+
+autonumber "0:"
+u -> ui : Tạo chỉ định
+ui -> kong ++ : Gọi POST /api/medical-records/encounters/:id/orders
+kong -> api ++ : Chuyển POST /encounters/:id/orders\nMedicalController.order
+api -> svc ++ : Gọi order(id, b, a.userId, a.role)
+svc -->> api -- : Trả ClinicalServiceOrder
+api -->> kong -- : Trả { data }
+kong -->> ui -- : Chuyển { data }
+u -> ui : Ghi kết quả
+ui -> kong : Gọi POST /api/medical-records/orders/:id/results
+kong -> api : Chuyển POST /orders/:id/results\nMedicalController.result
+api -> svc : Gọi orderState(id, 'RESULT_AVAILABLE', b.structuredResult, ...)
+svc -> db : Gọi clinicalServiceOrder.findUnique(...)
+alt Đủ điều kiện chuyển trạng thái
+  svc -> db : Gọi clinicalServiceOrder.updateMany(... status: RESULT_AVAILABLE)
+  svc -->> api : Trả { data: updated }
+  api -->> kong : Trả HTTP 201 Created · { data: updated }
+  kong -->> ui : Chuyển HTTP 201 Created · { data: updated }
+else INVALID_ORDER_TRANSITION hoặc RESULT_REQUIRED
+  svc -->> api : Ném lỗi · INVALID_ORDER_TRANSITION / RESULT_REQUIRED
+  api -->> kong : Trả HTTP 409 Conflict · INVALID_ORDER_TRANSITION\nTrả HTTP 400 Bad Request · RESULT_REQUIRED
+  kong -->> ui : Chuyển HTTP 409 Conflict · INVALID_ORDER_TRANSITION\nChuyển HTTP 400 Bad Request · RESULT_REQUIRED
+end
+opt Có đủ kết quả để xác minh
+  ui -> kong ++ : Gọi POST /api/medical-records/orders/:id/verify
+  kong -> api ++ : Chuyển POST /orders/:id/verify\nMedicalController.verify
+  api -> svc ++ : Gọi orderState(id, 'VERIFIED', undefined, ...)
+  svc -> db : Gọi clinicalServiceOrder.updateMany(... status: VERIFIED)
+  svc -->> api -- : Trả { data: updated }
+  api -->> kong -- : Trả { data }
+  kong -->> ui -- : Chuyển { data }
+end
+@enduml

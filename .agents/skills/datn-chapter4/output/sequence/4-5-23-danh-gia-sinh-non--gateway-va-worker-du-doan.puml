@@ -1,0 +1,87 @@
+' UC-23 | Kiểm tra năng lực dịch vụ qua gRPC và lỗi prediction-service
+' Revision 9057d4d
+' services/apps/medical-record-service/src/medical/encounter-preterm.service.ts
+' services/apps/medical-record-service/src/medical/encounter-preterm.gateway.ts
+' services/apps/medical-record-service/src/medical/doctor-identity.gateway.ts
+' services/libs/platform/src/prediction/preterm-model.client.ts
+' prediction-model/api/main.py
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 230
+
+control EncounterPretermService as svc
+control EncounterPretermGateway as gw
+control AppointmentInternalService as appt
+control CatalogInternalService as catalog
+control DoctorIdentityGateway as identity
+control PretermModelClient as client
+participant "prediction-service" as worker
+
+autonumber "0:"
+svc -> gw ++ : Gọi serviceForEncounter(appointmentId, encounterId)
+gw -> appt : Gọi gRPC getAppointment({ context, appointmentId })
+appt -->> gw : Trả result.appointment
+alt !appointment.serviceId hoặc encounterId khác
+  gw -> gw : Gọi ENCOUNTER_APPOINTMENT_MISMATCH
+  gw -->> svc : Ném ServiceUnavailableException
+else Lịch hợp lệ
+  gw -> catalog : Gọi gRPC getServiceCapabilities({ context, serviceId })
+  catalog -->> gw : Trả capability
+  gw -->> svc : Trả { serviceId, enabled: serviceId khớp và pretermPredictionEnabled }
+end
+deactivate gw
+opt service.enabled
+  svc -> identity : Gọi resolve(auth.userId)
+  identity -->> svc : Trả doctorId
+  svc -> client ++ : Gọi predict({ modelSha256, features })
+  alt Thiếu PREDICTION_INTERNAL_TOKEN
+    client -->> svc : Ném ServiceUnavailableException · Chưa cấu hình dịch vụ dự đoán.
+  else Có token
+    client -> worker : Gọi POST /predict\nX-Prediction-Token, AbortSignal.timeout(15000)
+    alt Timeout hoặc lỗi kết nối
+      client -->> svc : Ném ServiceUnavailableException
+    else Worker trả HTTP
+      worker -->> client : Trả HTTP response · status, JSON
+      alt !response.ok
+        client -->> svc : Ném HttpException · giữ 409/422/503, còn lại 503
+      else JSON không hợp lệ hoặc thiếu result.data
+        client -->> svc : Ném ServiceUnavailableException
+      else Phản hồi đọc được
+        client -->> svc : Trả kết quả dự đoán · result.data
+      end
+    end
+  end
+  deactivate client
+end
+@enduml

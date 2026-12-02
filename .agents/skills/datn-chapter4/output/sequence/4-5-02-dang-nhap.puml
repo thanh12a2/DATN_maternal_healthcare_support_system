@@ -1,0 +1,84 @@
+' UC-02 | 4.5.2 | Người dùng đăng nhập
+' Reviewed revision 9057d4d
+' frontend/src/services/auth.ts
+' services/apps/auth-service/src/auth/auth.service.ts
+' frontend/src/shared/components/auth/LoginForm.tsx
+' frontend/src/app/AuthSessionProvider.tsx
+' frontend/src/shared/pages/AuthPage.tsx
+' services/apps/auth-service/src/auth/auth.controller.ts
+' services/apps/auth-service/src/accounts/accounts.repository.ts
+' services/apps/auth-service/src/security/password-hasher.service.ts
+' services/apps/auth-service/src/sessions/sessions.service.ts
+' services/apps/auth-service/src/tokens/access-token.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "Người dùng chưa xác thực" as u
+boundary LoginForm as ui
+boundary AuthSessionProvider as session
+participant kong as kong
+control AuthController as api
+control AuthService as svc
+control AccountsRepository as repo
+control PasswordHasherService as hash
+control AccessTokenService as token
+control SessionsService as ss
+
+autonumber "0:"
+u -> ui : Gửi thông tin đăng nhập
+ui -> session : Gọi signIn(values, remember)
+session -> kong : Gọi POST /auth/login · { email, password }
+kong -> api : Chuyển POST /auth/login\nAuthController.login
+api -> svc : Gọi login(loginDto)
+svc -> repo ++ : Gọi findAccountForLoginByEmail(normalizedEmail)
+repo -->> svc -- : Trả account
+opt account.status === ACTIVE
+  svc -> hash ++ : Gọi verifyPassword(account.passwordHash, loginDto.password)
+  hash -->> svc -- : Trả passwordMatches
+end
+alt ACTIVE và passwordMatches
+  svc -> repo : Gọi markLastLoginAt(account.userId, new Date())
+  svc -> token : Gọi signAccessToken({ userId, role })
+  svc -> ss : Gọi createRefreshSession(account.userId)
+  svc -->> api : Trả accessToken, refreshToken, user
+  api -->> kong : Trả HTTP 200 OK · LoginResponse
+  kong -->> session : Chuyển HTTP 200 OK · LoginResponse
+else invalidCredentialsException()
+  svc -->> api : Ném UnauthorizedException · Invalid credentials
+  api -->> kong : Trả HTTP 401 Unauthorized · Invalid credentials
+  kong -->> session : Chuyển HTTP 401 Unauthorized · Invalid credentials
+end
+@enduml

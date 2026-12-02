@@ -1,0 +1,51 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Cập nhật ca khám vào lịch hẹn
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 170
+skinparam ranksep 250
+left to right direction
+
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    id : String
+    receptionCaseId : String?
+    encounterId : String?
+  }
+}
+package "medical-record" {
+  class "ClinicalEncounter" as medical_record__ClinicalEncounter {
+    id : String
+    appointmentId : String
+    primaryDoctorId : String
+    patientId : String
+  }
+
+}
+
+appointment__Appointment ..> medical_record__ClinicalEncounter : encounterId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:390
+' services/apps/appointment-service/src/appointments/appointment.service.ts:1228
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

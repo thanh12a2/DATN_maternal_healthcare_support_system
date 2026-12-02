@@ -1,0 +1,77 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Đặt lịch và tiếp nhận
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 100
+top to bottom direction
+
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    patientId : String
+    assignedDoctorId : String
+    serviceId : String
+    id : String
+    rankSurchargePriceId : String?
+    basePriceId : String
+  }
+  class "SlotHold" as appointment__SlotHold {
+    patientId : String
+    serviceId : String
+    doctorId : String
+  }
+}
+package "doctor" {
+  class "Doctor" as doctor__Doctor {
+    id : String
+    accountId : String
+  }
+}
+package "patient" {
+  class "Patient" as patient__Patient {
+    authAccountId : String?
+    id : String
+  }
+}
+package "receptionist" {
+  class "ReceptionCase" as receptionist__ReceptionCase {
+    appointmentId : String?
+    patientId : String
+  }
+}
+
+appointment__Appointment "0..1" -- "0..*" appointment__SlotHold : holds / appointment
+appointment__Appointment ..> patient__Patient : patientId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:762
+appointment__Appointment ..> doctor__Doctor : assignedDoctorId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:820
+' services/apps/appointment-service/src/appointments/appointment.service.ts:122
+receptionist__ReceptionCase ..> appointment__Appointment : appointmentId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:38
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:74
+receptionist__ReceptionCase ..> patient__Patient : patientId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:39
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:107
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

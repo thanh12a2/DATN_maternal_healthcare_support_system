@@ -1,0 +1,66 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Danh mục và giá
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 100
+skinparam ranksep 90
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "appointment" {
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} patient_id : uuid NOT NULL
+    {field} assigned_doctor_id : uuid NOT NULL
+    {field} service_id : uuid NOT NULL
+    {field} id : uuid <<PK>> NOT NULL
+    {field} rank_surcharge_price_id : uuid NULL
+    {field} base_price_id : uuid NOT NULL
+  }
+
+}
+package "catalog" {
+  entity "base_prices" as catalog__base_prices #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+  entity "doctor_rank_surcharges" as catalog__doctor_rank_surcharges #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+  entity "medical_services" as catalog__medical_services #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+catalog__medical_services ||--o{ catalog__base_prices : medical_service_id
+appointment__appointments ..> catalog__medical_services : service_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:769
+' services/apps/appointment-service/src/appointments/dependency.gateway.ts:138
+catalog__doctor_rank_surcharges ..> appointment__appointments : id → rank_surcharge_price_id
+' services/apps/service-catalog-service/src/grpc/catalog-grpc.controller.ts:97
+' services/apps/appointment-service/src/appointments/appointment.service.ts:832
+catalog__base_prices ..> appointment__appointments : id → base_price_id
+' services/apps/service-catalog-service/src/grpc/catalog-grpc.controller.ts:96
+' services/apps/appointment-service/src/appointments/appointment.service.ts:830
+
+@enduml

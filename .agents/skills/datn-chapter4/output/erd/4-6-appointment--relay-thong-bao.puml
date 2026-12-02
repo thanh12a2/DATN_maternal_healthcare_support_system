@@ -1,0 +1,64 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/appointment/migrations/20261003223000_appointment_foundation/migration.sql
+' services/prisma/appointment/migrations/20261028223000_add_appointment_room_fields/migration.sql
+' services/prisma/appointment/migrations/20261103000000_notification_relay_start/migration.sql
+' services/prisma/appointment/migrations/20261107170000_reassignment_claim/migration.sql
+' services/prisma/appointment/migrations/20261114040000_reason_for_visit/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+title Cấu hình relay và trạng thái đã phát
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "appointment_outbox_events" as appointment__appointment_outbox_events #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} event_type : character varying(120) NOT NULL
+  {field} aggregate_id : uuid NOT NULL
+  {field} aggregate_version : integer NOT NULL
+  {field} payload : jsonb NOT NULL
+  {field} status : character varying(20) NOT NULL
+  {field} attempts : integer NOT NULL
+  {field} occurred_at : timestamp(6) with time zone NOT NULL
+  {field} published_at : timestamp(6) with time zone NULL
+}
+
+entity "notification_relay_published" as appointment__notification_relay_published #header:326896 {
+  {field} event_id : uuid <<PK, FK>> NOT NULL
+  {field} published_at : timestamp(6) with time zone NOT NULL
+}
+entity "notification_relay_settings" as appointment__notification_relay_settings #header:326896 {
+  {field} id : integer <<PK>> NOT NULL
+  {field} enabled_from : timestamp(6) with time zone NOT NULL
+}
+
+appointment__appointment_outbox_events ||--o| appointment__notification_relay_published : event_id
+
+appointment__appointment_outbox_events ..> appointment__notification_relay_settings : occurred_at >= enabled_from
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:23
+
+@enduml

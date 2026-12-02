@@ -1,0 +1,49 @@
+' Ví dụ trong phạm vi Account và Credential.
+' services/prisma/schema.prisma: model Account, model Credential
+@startuml
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowColor #272B2E
+' Dùng Graphviz mặc định để vẽ các đoạn nối ngang/dọc.
+skinparam linetype ortho
+skinparam nodesep 48
+skinparam ranksep 56
+left to right direction
+
+class Account {
+  id : String
+  email : String
+  status : AccountStatus
+  createdAt : DateTime
+  updatedAt : DateTime
+  lastLoginAt : DateTime?
+  emailVerifiedAt : DateTime?
+  verifiedEmail : String?
+  credential : Credential?
+  roles : AccountRole[]
+  sessions : AuthSession[]
+  passwordResetToken : PasswordResetToken?
+  emailVerificationToken : EmailVerificationToken?
+}
+class Credential {
+  accountId : String
+  passwordHash : String
+  passwordUpdatedAt : DateTime
+  failedLoginCount : Int
+  lockedUntil : DateTime?
+  account : Account
+}
+
+Account "1" -- "0..1" Credential : credential / account
+@enduml

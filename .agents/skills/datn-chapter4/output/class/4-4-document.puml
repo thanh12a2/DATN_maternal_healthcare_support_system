@@ -1,0 +1,86 @@
+' Revision 9057d4d | services/prisma/document/schema.prisma
+' Document: services/prisma/document/schema.prisma:34 -> documents
+' DocumentVersion: services/prisma/document/schema.prisma:54 -> document_versions
+' UploadSession: services/prisma/document/schema.prisma:73 -> upload_sessions
+@startuml
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+
+class "Document" as document__Document {
+  id : String
+  ownerType : String
+  ownerId : String
+  patientId : String
+  purpose : String
+  status : DocumentStatus
+  visibility : String
+  currentVersion : Int
+  createdByAccountId : String
+  createdAt : DateTime
+  updatedAt : DateTime
+  versions : DocumentVersion[]
+  uploads : UploadSession[]
+}
+class "DocumentVersion" as document__DocumentVersion {
+  id : String
+  documentId : String
+  version : Int
+  storageKey : String
+  fileName : String
+  mediaType : String
+  sizeBytes : BigInt
+  sha256 : String
+  content : Bytes?
+  scanStatus : ScanStatus
+  uploadedAt : DateTime?
+  scannedAt : DateTime?
+  document : Document
+}
+class "UploadSession" as document__UploadSession {
+  id : String
+  documentId : String
+  version : Int
+  expectedMediaType : String
+  maxBytes : BigInt
+  expiresAt : DateTime
+  status : UploadStatus
+  idempotencyKey : String
+  createdAt : DateTime
+  document : Document
+}
+document__Document "1" -- "0..*" document__DocumentVersion : versions / document
+document__Document "1" -- "0..*" document__UploadSession : uploads / document
+
+class "ClinicalEncounter" as medical_record__ClinicalEncounter <<medical-record>> {
+    id : String
+  }
+
+
+document__Document ..> medical_record__ClinicalEncounter : ownerId → id [ENCOUNTER]
+' services/apps/document-service/src/document.service.ts:255
+' services/apps/document-service/src/document.service.ts:278
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

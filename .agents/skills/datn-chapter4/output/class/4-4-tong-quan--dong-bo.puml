@@ -1,0 +1,76 @@
+' Revision 9057d4d | Diagram sources: services/prisma/
+' Scope: patient, appointment, receptionist, queue, medical-record, billing.
+@startuml
+title Đồng bộ lịch hẹn và ca khám
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 170
+skinparam ranksep 250
+left to right direction
+
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    id : String
+    holds : SlotHold[]
+    patientId : String
+    assignedDoctorId : String
+    serviceId : String
+  }
+
+}
+package "queue" {
+  class "QueueJourney" as queue__QueueJourney {
+    id : String
+    tickets : StageTicket[]
+    appointmentId : String
+    encounterId : String
+  }
+
+}
+package "medical-record" {
+  class "ClinicalEncounter" as medical_record__ClinicalEncounter {
+    id : String
+    pregnancyEpisode : PregnancyEpisode?
+    orders : ClinicalServiceOrder[]
+    appointmentId : String
+  }
+
+}
+
+package "medical-record" {
+  class "EncounterAppointmentSync" as medical_record__EncounterAppointmentSync {
+    appointmentId : String
+  }
+}
+
+queue__QueueJourney ..> medical_record__ClinicalEncounter : encounterId → id
+' services/apps/queue-service/src/queue/queue.service.ts:119
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+medical_record__ClinicalEncounter ..> appointment__Appointment : appointmentId → id
+' services/apps/medical-record-service/src/medical/medical.service.ts:83
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:177
+medical_record__EncounterAppointmentSync ..> appointment__Appointment : appointmentId → id
+' services/apps/medical-record-service/src/medical/medical.service.ts:1105
+' services/apps/medical-record-service/src/medical/doctor-identity.gateway.ts:112
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

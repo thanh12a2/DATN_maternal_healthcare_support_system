@@ -1,0 +1,121 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/prescription/migrations/20261003234000_foundation/migration.sql
+' services/prisma/prescription/migrations/20261018110000_add_medication_catalog/migration.sql
+' services/prisma/prescription/migrations/20261129170000_patient_medication_schedules/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+title Đơn thuốc và danh mục thuốc
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 145
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "medication_catalog" as prescription__medication_catalog #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} code : character varying(100) <<UK>> NOT NULL
+  {field} name : character varying(200) NOT NULL
+  {field} active_ingredient : character varying(500) NOT NULL
+  {field} strength : character varying(100) NOT NULL
+  {field} dosage_form : character varying(100) NOT NULL
+  {field} route : character varying(80) NOT NULL
+  {field} default_dose : character varying(80) NULL
+  {field} default_frequency : character varying(120) NULL
+  {field} default_instruction : character varying(1000) NULL
+  {field} pregnancy_category : "PregnancySafetyCategory" NOT NULL
+  {field} pregnancy_warning : character varying(2000) NULL
+  {field} is_active : boolean NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+
+entity "prescription_items" as prescription__prescription_items #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} prescription_id : uuid <<FK>> NOT NULL
+  {field} medication_code : character varying(100) NULL
+  {field} medication_name : character varying(200) NOT NULL
+  {field} strength : character varying(100) NULL
+  {field} dosage_form : character varying(100) NULL
+  {field} route : character varying(80) NOT NULL
+  {field} dose : character varying(80) NOT NULL
+  {field} frequency : character varying(120) NOT NULL
+  {field} duration_days : integer NULL
+  {field} instruction : character varying(1000) NOT NULL
+  {field} sort_order : integer NOT NULL
+}
+entity "prescriptions" as prescription__prescriptions #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} encounter_id : uuid NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} pregnancy_episode_id : uuid NULL
+  {field} prescribing_doctor_id : uuid NOT NULL
+  {field} status : "PrescriptionStatus" NOT NULL
+  {field} supersedes_prescription_id : uuid NULL
+  {field} version : integer NOT NULL
+  {field} issued_at : timestamp(6) with time zone NULL
+  {field} cancelled_at : timestamp(6) with time zone NULL
+  {field} cancel_reason : character varying(500) NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+
+prescription__prescriptions ||--o{ prescription__prescription_items : prescription_id
+
+package "doctor" {
+  entity "doctors" as doctor__doctors #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "medical-record" {
+  entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+prescription__prescriptions ..> medical_record__clinical_encounters : encounter_id → id
+' services/apps/prescription-service/src/prescription.controller.ts:45
+' services/apps/prescription-service/src/prescription.service.ts:49
+prescription__prescription_items ..> prescription__medication_catalog : medication_code → code
+' services/apps/prescription-service/src/medications/medication-catalog.service.ts:194
+' services/apps/prescription-service/src/prescription.service.ts:55
+prescription__prescriptions ..> prescription__prescriptions : supersedes_prescription_id → id
+' services/apps/prescription-service/src/patient-medication-schedule.service.ts:42
+prescription__prescriptions ..> patient__patients : patient_id → id
+' services/apps/prescription-service/src/prescription.controller.ts:113
+' services/apps/prescription-service/src/prescription.service.ts:50
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:33
+prescription__prescriptions ..> doctor__doctors : prescribing_doctor_id → id
+' services/apps/prescription-service/src/prescription.controller.ts:104
+' services/apps/prescription-service/src/prescription.service.ts:23
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:83
+' services/apps/doctor-service/src/doctors/doctor.service.ts:323
+
+@enduml

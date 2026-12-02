@@ -1,0 +1,82 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/appointment/migrations/20261003223000_appointment_foundation/migration.sql
+' services/prisma/appointment/migrations/20261028223000_add_appointment_room_fields/migration.sql
+' services/prisma/appointment/migrations/20261103000000_notification_relay_start/migration.sql
+' services/prisma/appointment/migrations/20261107170000_reassignment_claim/migration.sql
+' services/prisma/appointment/migrations/20261114040000_reason_for_visit/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+title Giữ chỗ và tra cứu điều kiện
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 75
+skinparam ranksep 130
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "slot_holds" as appointment__slot_holds #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} service_id : uuid NOT NULL
+  {field} doctor_id : uuid NOT NULL
+  {field} rank_code : character varying(50) NOT NULL
+  {field} selection_mode : "SelectionMode" NOT NULL
+  {field} start_at : timestamp(6) with time zone NOT NULL
+  {field} end_at : timestamp(6) with time zone NOT NULL
+  {field} status : "SlotHoldStatus" NOT NULL
+  {field} expires_at : timestamp(6) with time zone NOT NULL
+  {field} consumed_by_appointment_id : uuid <<FK>> NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} room_id : uuid NULL
+  {field} room_code : character varying(30) NULL
+  {field} room_name : character varying(120) NULL
+}
+
+package "catalog" {
+  entity "medical_services" as catalog__medical_services #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "doctor" {
+  entity "doctors" as doctor__doctors #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+appointment__slot_holds ..> patient__patients : patient_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:464
+' services/apps/appointment-service/src/appointments/appointment.service.ts:1422
+appointment__slot_holds ..> catalog__medical_services : service_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:480
+' services/apps/appointment-service/src/appointments/appointment.service.ts:699
+appointment__slot_holds ..> doctor__doctors : doctor_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:491
+' services/apps/appointment-service/src/appointments/appointment.service.ts:685
+
+@enduml

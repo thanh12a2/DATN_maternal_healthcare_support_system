@@ -1,0 +1,59 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Danh mục và giá
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+
+  class "Appointment" as appointment__Appointment <<appointment>> {
+    patientId : String
+    assignedDoctorId : String
+    serviceId : String
+    id : String
+    rankSurchargePriceId : String?
+    basePriceId : String
+  }
+  class "BasePrice" as catalog__BasePrice <<catalog>> {
+    id : String
+  }
+  class "DoctorRankSurcharge" as catalog__DoctorRankSurcharge <<catalog>> {
+    id : String
+  }
+  class "MedicalService" as catalog__MedicalService <<catalog>> {
+    id : String
+  }
+
+catalog__MedicalService "1" -- "0..*" catalog__BasePrice : basePrices / medicalService
+appointment__Appointment ..> catalog__MedicalService : serviceId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:769
+' services/apps/appointment-service/src/appointments/dependency.gateway.ts:138
+catalog__DoctorRankSurcharge ..> appointment__Appointment : id → rankSurchargePriceId
+' services/apps/service-catalog-service/src/grpc/catalog-grpc.controller.ts:97
+' services/apps/appointment-service/src/appointments/appointment.service.ts:832
+catalog__BasePrice ..> appointment__Appointment : id → basePriceId
+' services/apps/service-catalog-service/src/grpc/catalog-grpc.controller.ts:96
+' services/apps/appointment-service/src/appointments/appointment.service.ts:830
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

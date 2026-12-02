@@ -1,0 +1,77 @@
+' UC-14 | Luật chuyển trạng thái của chỉ định và ngoại lệ kết quả file
+' Revision 9057d4d
+' services/apps/medical-record-service/src/medical/medical.controller.ts
+' services/apps/medical-record-service/src/medical/medical.service.ts
+' frontend/src/modules/doctor/components/DoctorClinicalServiceOrders.tsx
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 230
+
+control MedicalController as api
+control MedicalDomainService as svc
+entity MedicalPrismaService as db
+
+autonumber "0:"
+api -> svc ++ : Gọi orderState(orderId, state, data, actor, role)
+svc -> db : Gọi clinicalServiceOrder.findUnique(orderId)
+alt Không có order
+  svc -->> api : Trả ORDER_NOT_FOUND
+else Đã tìm được order
+opt role === DOCTOR
+  svc -> svc : Gọi assertDoctorAssigned(order.encounterId, actor)
+end
+svc -> db : Gọi clinicalEncounter.findUnique(select state)
+alt Ca FINALIZED
+  svc -->> api : Trả ENCOUNTER_FINALIZED
+else Ca có thể cập nhật
+  svc -> svc : Gọi prior[state], isDirectFileResult, isFileReplacement
+  alt Sai trạng thái trước và không có ngoại lệ file
+    svc -->> api : Trả INVALID_ORDER_TRANSITION
+  else RESULT_AVAILABLE với data rỗng
+    svc -->> api : Trả RESULT_REQUIRED
+  else VERIFIED khi chưa performedAt / thiếu kết quả bắt buộc
+    svc -->> api : Trả ORDER_RESULT_REQUIRED
+  else Hợp lệ
+    svc -> db : Gọi clinicalServiceOrder.updateMany({ id, version, status })
+    alt !changed.count
+      svc -->> api : Trả ORDER_VERSION_CONFLICT
+    else Đã ghi
+      svc -> db : Gọi clinicalServiceOrder.findUniqueOrThrow
+      svc -->> api : Trả { data: updated }
+    end
+  end
+end
+end
+deactivate svc
+@enduml

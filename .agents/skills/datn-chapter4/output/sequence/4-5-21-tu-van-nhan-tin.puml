@@ -1,0 +1,72 @@
+' UC-21 | 4.5.21 | Bác sĩ gửi tin nhắn tư vấn
+' Reviewed revision 9057d4d
+' frontend/src/modules/doctor/components/DoctorWorkspace.tsx
+' frontend/src/services/operations.ts
+' services/apps/consultation-service/src/consultation.controller.ts
+' services/apps/consultation-service/src/consultation.service.ts
+' services/apps/consultation-service/src/database/prisma.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "DOCTOR" as u
+boundary DoctorWorkspace as ui
+participant kong as kong
+control ConsultationController as api
+control ConsultationService as svc
+entity AppPrismaService as db
+
+autonumber "0:"
+u -> ui : Gửi tin nhắn
+ui -> kong : Gọi POST /api/consultations/:id/messages
+kong -> api : Chuyển POST /consultations/:id/messages\nConsultationController.message
+api -> svc : Gọi authorizeParticipant(id, auth, access)
+api -> svc : Gọi message(id, { ...request, senderAccountId, senderType })
+svc -> db : Gọi $transaction → consultationMessage.findUnique(...)
+alt Tin đã lưu với cùng bodyHash
+  svc -->> api : Trả Tin nhắn hiện có
+  api -->> kong : Trả { data }
+  kong -->> ui : Chuyển { data }
+else Thread còn mở
+  svc -> db : Gọi consultationThread.updateMany(...) → consultationMessage.create(...)
+  svc -->> api : Trả { data: { id, sequenceNo, ... } }
+  api -->> kong : Trả { data }
+  kong -->> ui : Chuyển { data }
+else CONSULTATION_CLOSED hoặc CLIENT_MESSAGE_ID_REUSED
+  svc -->> api : Ném ConflictException · CONSULTATION_CLOSED / CLIENT_MESSAGE_ID_REUSED
+  api -->> kong : Trả HTTP 409 Conflict · CONSULTATION_CLOSED / CLIENT_MESSAGE_ID_REUSED
+  kong -->> ui : Chuyển HTTP 409 Conflict · CONSULTATION_CLOSED / CLIENT_MESSAGE_ID_REUSED
+end
+@enduml

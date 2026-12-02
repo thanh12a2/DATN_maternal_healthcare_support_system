@@ -1,0 +1,79 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Đặt lịch và tiếp nhận
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 100
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "appointment" {
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} patient_id : uuid NOT NULL
+    {field} assigned_doctor_id : uuid NOT NULL
+    {field} service_id : uuid NOT NULL
+    {field} id : uuid <<PK>> NOT NULL
+    {field} rank_surcharge_price_id : uuid NULL
+    {field} base_price_id : uuid NOT NULL
+  }
+  entity "slot_holds" as appointment__slot_holds #header:326896 {
+    {field} patient_id : uuid NOT NULL
+    {field} service_id : uuid NOT NULL
+    {field} doctor_id : uuid NOT NULL
+  }
+}
+package "doctor" {
+  entity "doctors" as doctor__doctors #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} account_id : uuid NOT NULL
+  }
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} auth_account_id : uuid NULL
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "receptionist" {
+  entity "reception_cases" as receptionist__reception_cases #header:326896 {
+    {field} appointment_id : uuid NULL
+    {field} patient_id : uuid NOT NULL
+  }
+}
+
+appointment__appointments |o--o{ appointment__slot_holds : consumed_by_appointment_id
+appointment__appointments ..> patient__patients : patient_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:762
+appointment__appointments ..> doctor__doctors : assigned_doctor_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:820
+' services/apps/appointment-service/src/appointments/appointment.service.ts:122
+receptionist__reception_cases ..> appointment__appointments : appointment_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:38
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:74
+receptionist__reception_cases ..> patient__patients : patient_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:39
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:107
+
+@enduml

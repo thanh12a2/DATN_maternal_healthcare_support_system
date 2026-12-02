@@ -1,0 +1,105 @@
+' Revision 9057d4d | services/prisma/medical-record/schema.prisma
+' ClinicalEncounter: services/prisma/medical-record/schema.prisma:52 -> clinical_encounters
+' EncounterPretermAssessment: services/prisma/medical-record/schema.prisma:83 -> encounter_preterm_assessments
+' EncounterAppointmentSync: services/prisma/medical-record/schema.prisma:97 -> encounter_appointment_sync
+' EncounterAssignment: services/prisma/medical-record/schema.prisma:116 -> encounter_assignments
+' PregnancyEpisode: services/prisma/medical-record/schema.prisma:131 -> pregnancy_episodes
+' VitalSign: services/prisma/medical-record/schema.prisma:147 -> vital_signs
+' ClinicalNote: services/prisma/medical-record/schema.prisma:164 -> clinical_notes
+' Diagnosis: services/prisma/medical-record/schema.prisma:176 -> diagnoses
+' ClinicalServiceOrder: services/prisma/medical-record/schema.prisma:189 -> clinical_service_orders
+' ExternalClinicalReference: services/prisma/medical-record/schema.prisma:209 -> external_clinical_references
+' EncounterAmendment: services/prisma/medical-record/schema.prisma:222 -> encounter_amendments
+' MedicalAudit: services/prisma/medical-record/schema.prisma:249 -> medical_audit
+' MedicalOutbox: services/prisma/medical-record/schema.prisma:261 -> medical_outbox
+' ClinicalFileUploadLock: services/prisma/medical-record/schema.prisma:275 -> clinical_file_upload_locks
+@startuml
+title Audit, outbox và chuyển tiếp email
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 170
+skinparam ranksep 250
+left to right direction
+
+class "ClinicalEncounter" as medical_record__ClinicalEncounter {
+  id : String
+  appointmentId : String
+  patientId : String
+  pregnancyEpisodeId : String?
+  primaryDoctorId : String
+  state : EncounterState
+  chiefComplaint : String?
+  clinicalSummary : String?
+  startedAt : DateTime?
+  reviewReadyAt : DateTime?
+  finalizedAt : DateTime?
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  pregnancyEpisode : PregnancyEpisode?
+  assignments : EncounterAssignment[]
+  vitalSigns : VitalSign[]
+  notes : ClinicalNote[]
+  diagnoses : Diagnosis[]
+  orders : ClinicalServiceOrder[]
+  externalReferences : ExternalClinicalReference[]
+  amendments : EncounterAmendment[]
+  appointmentSyncJobs : EncounterAppointmentSync[]
+  pretermAssessments : EncounterPretermAssessment[]
+}
+
+class "MedicalAudit" as medical_record__MedicalAudit {
+  id : String
+  eventType : String
+  actorId : String?
+  encounterId : String?
+  reason : String?
+  createdAt : DateTime
+}
+class "MedicalOutbox" as medical_record__MedicalOutbox {
+  id : String
+  eventType : String
+  aggregateId : String
+  aggregateVersion : Int
+  payload : Json
+  status : String
+  occurredAt : DateTime
+  publishedAt : DateTime?
+}
+
+package "notification" {
+  class "NotificationEmailJob" as notification__NotificationEmailJob {
+    eventId : String
+  }
+}
+
+medical_record__MedicalAudit ..> medical_record__ClinicalEncounter : encounterId → id
+' services/apps/medical-record-service/src/medical/medical.service.ts:1095
+medical_record__MedicalOutbox ..> medical_record__ClinicalEncounter : aggregateId → id
+' services/apps/medical-record-service/src/medical/medical.service.ts:1159
+medical_record__MedicalOutbox ..> notification__NotificationEmailJob : id → eventId
+' services/apps/medical-record-service/src/medical/clinical-email-outbox.service.ts:22
+' services/apps/notification-service/src/notification.service.ts:62
+' services/apps/notification-service/src/email/email-delivery.service.ts:29
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

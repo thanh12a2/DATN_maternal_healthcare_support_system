@@ -1,0 +1,85 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Kế hoạch chăm sóc và mẫu dặn dò
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 180
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "doctor" {
+  entity "doctors" as doctor__doctors #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "medical-record" {
+  entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} appointment_id : uuid NOT NULL
+    {field} primary_doctor_id : uuid NOT NULL
+    {field} patient_id : uuid NOT NULL
+  }
+
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "treatment-plan" {
+  entity "treatment_plan_items" as treatment_plan__treatment_plan_items #header:326896 {
+    {field} title : character varying(200) NOT NULL
+    {field} description : character varying(2000) NOT NULL
+  }
+  entity "treatment_plan_templates" as treatment_plan__treatment_plan_templates #header:326896 {
+    {field} title : character varying(200) NOT NULL
+    {field} content : character varying(2000) NOT NULL
+  }
+  entity "treatment_plans" as treatment_plan__treatment_plans #header:326896 {
+    {field} source_encounter_id : uuid NOT NULL
+    {field} patient_id : uuid NOT NULL
+    {field} author_doctor_id : uuid NOT NULL
+  }
+}
+
+treatment_plan__treatment_plans ||--o{ treatment_plan__treatment_plan_items : plan_id
+treatment_plan__treatment_plans ..> medical_record__clinical_encounters : source_encounter_id → id
+' services/apps/treatment-plan-service/src/treatment.controller.ts:37
+' services/apps/treatment-plan-service/src/treatment.service.ts:97
+treatment_plan__treatment_plan_templates ..> treatment_plan__treatment_plan_items : title → title / content → description
+' frontend/src/modules/doctor/components/DoctorClinicalOrders.tsx:358
+' frontend/src/modules/doctor/components/DoctorClinicalOrders.tsx:359
+' services/apps/treatment-plan-service/src/treatment.service.ts:107
+treatment_plan__treatment_plans ..> patient__patients : patient_id → id
+' services/apps/treatment-plan-service/src/treatment.controller.ts:76
+' services/apps/treatment-plan-service/src/treatment.service.ts:95
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:33
+treatment_plan__treatment_plans ..> doctor__doctors : author_doctor_id → id
+' services/apps/treatment-plan-service/src/treatment.controller.ts:70
+' services/apps/treatment-plan-service/src/treatment.service.ts:98
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:83
+' services/apps/doctor-service/src/doctors/doctor.service.ts:323
+
+@enduml

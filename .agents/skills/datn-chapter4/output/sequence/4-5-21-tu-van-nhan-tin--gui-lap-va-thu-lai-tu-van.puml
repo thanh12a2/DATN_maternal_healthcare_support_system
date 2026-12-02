@@ -1,0 +1,77 @@
+' UC-21 | Gửi tin tư vấn với khóa chống lặp và retry tranh phiên bản
+' Revision 9057d4d
+' services/apps/consultation-service/src/consultation.controller.ts
+' services/apps/consultation-service/src/consultation.service.ts
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 230
+
+control ConsultationController as api
+control ConsultationService as svc
+entity AppPrismaService as db
+
+autonumber "0:"
+api -> svc ++ : Gọi message(id, { ...request, senderAccountId, senderType })
+svc -> svc : Gọi Trim body; clientMessageId; SHA-256 bodyHash
+loop attempt < maxAttempts (10)
+  group $transaction Serializable
+    svc -> db : Gọi consultationMessage.findUnique(threadId_senderAccountId_clientMessageId)
+    alt Có tin và bodyHash khác
+      svc -> svc : throw CLIENT_MESSAGE_ID_REUSED
+    else Có tin cùng bodyHash
+      db -->> svc : Trả existing
+    else Tin mới
+      svc -> db : Gọi consultationThread.findUnique(id)
+      alt t.status === CLOSED
+        svc -> svc : throw CONSULTATION_CLOSED
+      else Thread còn mở
+        svc -> db : Gọi consultationThread.updateMany(lastSequenceNo, version, status != CLOSED)
+        alt !changed.count
+          svc -> svc : throw MESSAGE_RACE
+        else Đã cập nhật thread
+          svc -> db : Gọi consultationMessage.create(sequenceNo: next, bodyHash, clientMessageId)
+        end
+      end
+    end
+  end
+  alt Giao dịch thành công
+    svc -> svc : Gọi break
+  else P2034, P2002 hoặc MESSAGE_RACE và còn lượt retry
+    svc -> svc : Gọi Chờ theo attempt và jitter rồi thử lại
+  else Lỗi còn lại hoặc hết lượt
+    svc -> svc : throw error
+  end
+end
+svc -->> api -- : Trả { data: { id, threadId, sequenceNo, ... } } hoặc lỗi
+@enduml

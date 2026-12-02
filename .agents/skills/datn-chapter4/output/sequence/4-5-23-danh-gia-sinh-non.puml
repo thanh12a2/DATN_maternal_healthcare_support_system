@@ -1,0 +1,103 @@
+' UC-23 | 4.5.23 | Bác sĩ chạy đánh giá nguy cơ sinh non trong ca khám
+' Reviewed revision 9057d4d
+' frontend/src/services/prediction.ts
+' services/apps/medical-record-service/src/medical/encounter-preterm.service.ts
+' prediction-model/api/main.py
+' frontend/src/modules/doctor/components/EncounterPretermAssessment.tsx
+' services/apps/medical-record-service/src/medical/encounter-preterm.controller.ts
+' services/apps/medical-record-service/src/medical/encounter-preterm.gateway.ts
+' services/apps/medical-record-service/src/medical/medical.service.ts
+' services/apps/medical-record-service/src/database/prisma.service.ts
+' services/libs/platform/src/prediction/preterm-model.client.ts
+' docker-compose.yml
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "DOCTOR" as u
+boundary EncounterPretermAssessment as ui
+participant kong as kong
+control EncounterPretermController as api
+control EncounterPretermService as svc
+control MedicalDomainService as med
+control EncounterPretermGateway as dep
+control PretermModelClient as client
+participant "prediction-service" as model
+entity MedicalPrismaService as db
+
+autonumber "0:"
+u -> ui : Chạy đánh giá
+ui -> kong : Gọi POST /api/medical-records/encounters/:id/preterm-assessment · { expectedVersion, modelSha256, features }
+kong -> api : Chuyển POST /encounters/:id/preterm-assessment\nEncounterPretermController.predict
+api -> svc : Gọi predict(id, auth, body)
+svc -> med : Gọi assertDoctorAssigned(id, auth.userId)
+svc -> med : Gọi get(id)
+alt encounter.state === IN_PROGRESS / version and input valid
+  svc -> dep ++ : Gọi serviceForEncounter(encounter.appointmentId, id)
+  dep -->> svc -- : Trả service
+  alt service.enabled
+    svc -> client ++ : Gọi predict({ modelSha256, features })
+    client -> model ++ : Gọi POST /predict
+    model -->> client -- : Trả HTTP response · JSON
+    client -->> svc -- : Trả kết quả dự đoán · response.data
+    alt score, modelSha256 and report valid
+      svc -> svc : Gọi patientPretermReport(prediction.report)
+      svc -> db : Gọi $transaction: clinicalEncounter.updateMany
+      alt updated.count
+        svc -> db : Gọi encounterPretermAssessment.create(...)
+        svc -->> api : Trả { data: { assessment, encounterVersion } }
+        api -->> kong : Trả HTTP 200 OK · { assessment, encounterVersion } trong data
+        kong -->> ui : Chuyển HTTP 200 OK · { assessment, encounterVersion } trong data
+      else Version conflict
+        svc -->> api : Ném ConflictException · Ca khám đã thay đổi hoặc kết thúc
+        api -->> kong : Trả HTTP 409 Conflict · Ca khám đã thay đổi hoặc kết thúc
+        kong -->> ui : Chuyển HTTP 409 Conflict · Ca khám đã thay đổi hoặc kết thúc
+      end
+    else Invalid model response
+      svc -->> api : Ném ServiceUnavailableException · Kết quả đánh giá không hợp lệ
+      api -->> kong : Trả HTTP 503 Service Unavailable · Kết quả đánh giá không hợp lệ
+      kong -->> ui : Chuyển HTTP 503 Service Unavailable · Kết quả đánh giá không hợp lệ
+    end
+  else !service.enabled
+    svc -->> api : Ném ForbiddenException · Dịch vụ khám chưa bật dự đoán sinh non
+    api -->> kong : Trả HTTP 403 Forbidden · Dịch vụ khám chưa bật dự đoán sinh non
+    kong -->> ui : Chuyển HTTP 403 Forbidden · Dịch vụ khám chưa bật dự đoán sinh non
+  end
+else Invalid state, version or input
+  svc -->> api : Ném ConflictException or BadRequestException
+  api -->> kong : Trả HTTP 409 Conflict · Ca sai trạng thái hoặc version\nTrả HTTP 400 Bad Request · Đầu vào dự đoán không hợp lệ
+  kong -->> ui : Chuyển HTTP 409 Conflict · Ca sai trạng thái hoặc version\nChuyển HTTP 400 Bad Request · Đầu vào dự đoán không hợp lệ
+end
+@enduml

@@ -1,0 +1,136 @@
+' Revision 9057d4d | services/prisma/prescription/schema.prisma
+' Prescription: services/prisma/prescription/schema.prisma:21 -> prescriptions
+' PrescriptionItem: services/prisma/prescription/schema.prisma:40 -> prescription_items
+' PatientMedicationSchedule: services/prisma/prescription/schema.prisma:58 -> patient_medication_schedules
+' MedicationCatalog: services/prisma/prescription/schema.prisma:82 -> medication_catalog
+@startuml
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 150
+skinparam ranksep 220
+left to right direction
+
+class "Prescription" as prescription__Prescription {
+  id : String
+  encounterId : String
+  patientId : String
+  pregnancyEpisodeId : String?
+  prescribingDoctorId : String
+  status : PrescriptionStatus
+  supersedesPrescriptionId : String?
+  version : Int
+  issuedAt : DateTime?
+  cancelledAt : DateTime?
+  cancelReason : String?
+  createdAt : DateTime
+  updatedAt : DateTime
+  items : PrescriptionItem[]
+}
+class "PrescriptionItem" as prescription__PrescriptionItem {
+  id : String
+  prescriptionId : String
+  medicationCode : String?
+  medicationName : String
+  strength : String?
+  dosageForm : String?
+  route : String
+  dose : String
+  frequency : String
+  durationDays : Int?
+  instruction : String
+  sortOrder : Int
+  prescription : Prescription
+  patientSchedule : PatientMedicationSchedule?
+}
+class "PatientMedicationSchedule" as prescription__PatientMedicationSchedule {
+  id : String
+  patientId : String
+  prescriptionItemId : String
+  startDate : DateTime
+  endDate : DateTime
+  times : String[]
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  prescriptionItem : PrescriptionItem
+}
+class "MedicationCatalog" as prescription__MedicationCatalog {
+  id : String
+  code : String
+  name : String
+  activeIngredient : String
+  strength : String
+  dosageForm : String
+  route : String
+  defaultDose : String?
+  defaultFrequency : String?
+  defaultInstruction : String?
+  pregnancyCategory : PregnancySafetyCategory
+  pregnancyWarning : String?
+  isActive : Boolean
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+}
+
+prescription__Prescription "1" -- "0..*" prescription__PrescriptionItem : items / prescription
+prescription__PrescriptionItem "1" -- "0..1" prescription__PatientMedicationSchedule : patientSchedule / prescriptionItem
+
+package "doctor" {
+  class "Doctor" as doctor__Doctor {
+    id : String
+  }
+}
+package "medical-record" {
+  class "ClinicalEncounter" as medical_record__ClinicalEncounter {
+    id : String
+  }
+}
+package "patient" {
+  class "Patient" as patient__Patient {
+    id : String
+  }
+}
+
+prescription__Prescription ..> medical_record__ClinicalEncounter : encounterId → id
+' services/apps/prescription-service/src/prescription.controller.ts:45
+' services/apps/prescription-service/src/prescription.service.ts:49
+prescription__PrescriptionItem ..> prescription__MedicationCatalog : medicationCode → code
+' services/apps/prescription-service/src/medications/medication-catalog.service.ts:194
+' services/apps/prescription-service/src/prescription.service.ts:55
+prescription__Prescription ..> prescription__Prescription : supersedesPrescriptionId → id
+' services/apps/prescription-service/src/patient-medication-schedule.service.ts:42
+prescription__Prescription ..> patient__Patient : patientId → id
+' services/apps/prescription-service/src/prescription.controller.ts:113
+' services/apps/prescription-service/src/prescription.service.ts:50
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:33
+prescription__Prescription ..> doctor__Doctor : prescribingDoctorId → id
+' services/apps/prescription-service/src/prescription.controller.ts:104
+' services/apps/prescription-service/src/prescription.service.ts:23
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:83
+' services/apps/doctor-service/src/doctors/doctor.service.ts:323
+prescription__PatientMedicationSchedule ..> patient__Patient : patientId → id
+' services/apps/prescription-service/src/patient-medication-schedule.controller.ts:17
+' services/apps/prescription-service/src/patient-medication-schedule.service.ts:60
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:35
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

@@ -1,0 +1,182 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/notification/migrations/20261004090000_foundation/migration.sql
+' services/prisma/notification/migrations/20261103000000_pending_events/migration.sql
+' services/prisma/notification/migrations/20261109140000_personal_inbox_signals/migration.sql
+' services/prisma/notification/migrations/20261109180000_notification_email_jobs/migration.sql
+' services/prisma/notification/migrations/20261129000000_mobile_push/migration.sql
+' services/prisma/notification/migrations/20261129100000_inbox_soft_delete/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 180
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "delivery_attempts" as notification__delivery_attempts #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} notification_id : uuid <<FK>> NOT NULL
+  {field} channel : "DeliveryChannel" NOT NULL
+  {field} status : "DeliveryStatus" NOT NULL
+  {field} attempt : integer NOT NULL
+  {field} provider_message_id : character varying(200) NULL
+  {field} last_error_code : character varying(100) NULL
+  {field} attempted_at : timestamp(6) with time zone NOT NULL
+}
+entity "mobile_push_devices" as notification__mobile_push_devices #header:326896 {
+  {field} installation_id : uuid <<PK>> NOT NULL
+  {field} recipient_account_id : uuid NOT NULL
+  {field} token : character varying(4096) <<UK>> NOT NULL
+  {field} platform : character varying(10) NOT NULL
+  {field} binding_id : uuid NOT NULL
+  {field} active : boolean NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+entity "mobile_push_jobs" as notification__mobile_push_jobs #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} notification_id : uuid <<FK>> NOT NULL
+  {field} installation_id : uuid <<FK>> NOT NULL
+  {field} binding_id : uuid NOT NULL
+  {field} status : character varying(20) NOT NULL
+  {field} attempts : integer NOT NULL
+  {field} next_attempt_at : timestamp(6) with time zone NOT NULL
+  {field} last_error : character varying(100) NULL
+  {field} provider_id : character varying(250) NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "notification_email_jobs" as notification__notification_email_jobs #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} event_id : uuid NOT NULL
+  {field} kind : character varying(40) NOT NULL
+  {field} appointment_id : uuid NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} encounter_id : uuid NULL
+  {field} occurred_at : timestamp(6) with time zone NOT NULL
+  {field} status : character varying(30) NOT NULL
+  {field} attempts : integer NOT NULL
+  {field} next_attempt_at : timestamp(6) with time zone NOT NULL
+  {field} last_error : character varying(100) NULL
+  {field} provider_message_id : character varying(200) NULL
+  {field} sent_at : timestamp(6) with time zone NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "notification_pending_events" as notification__notification_pending_events #header:326896 {
+  {field} event_id : uuid <<PK>> NOT NULL
+  {field} event_type : character varying(120) NOT NULL
+  {field} payload : jsonb NOT NULL
+  {field} status : character varying(20) NOT NULL
+  {field} attempts : integer NOT NULL
+  {field} next_attempt_at : timestamp(6) with time zone NOT NULL
+  {field} last_error : character varying(120) NULL
+  {field} received_at : timestamp(6) with time zone NOT NULL
+}
+entity "notifications" as notification__notifications #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} source_event_id : uuid NOT NULL
+  {field} event_type : character varying(120) NOT NULL
+  {field} recipient_account_id : uuid NOT NULL
+  {field} template_code : character varying(80) NOT NULL
+  {field} category : "NotificationCategory" NOT NULL
+  {field} title : character varying(200) NOT NULL
+  {field} body : character varying(2000) NOT NULL
+  {field} resource_type : character varying(50) NULL
+  {field} resource_id : uuid NULL
+  {field} read_at : timestamp(6) with time zone NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} deleted_at : timestamp(6) with time zone NULL
+}
+entity "personal_inbox_signal_outbox" as notification__personal_inbox_signal_outbox #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} recipient_account_id : uuid NOT NULL
+  {field} occurred_at : timestamp(6) with time zone NOT NULL
+}
+
+notification__notifications ||--o{ notification__delivery_attempts : notification_id
+notification__mobile_push_devices ||--o{ notification__mobile_push_jobs : installation_id
+notification__notifications ||--o{ notification__mobile_push_jobs : notification_id
+
+package "appointment" {
+  entity "appointment_outbox_events" as appointment__appointment_outbox_events #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "auth" {
+  entity "accounts" as auth__accounts #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "billing" {
+  entity "billing_outbox_events" as billing__billing_outbox_events #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "medical-record" {
+  entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+  entity "medical_outbox" as medical_record__medical_outbox #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+notification__notifications ..> notification__notification_pending_events : source_event_id → event_id
+' services/apps/notification-service/src/notification.service.ts:246
+appointment__appointment_outbox_events ..> notification__notification_pending_events : id → event_id
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:26
+' services/apps/notification-service/src/notification.service.ts:71
+' services/apps/notification-service/src/notification.service.ts:83
+notification__notifications ..> notification__personal_inbox_signal_outbox : trigger / personal_inbox_signal_changed
+' services/prisma/notification/migrations/20261129100000_inbox_soft_delete/migration.sql:13
+' services/prisma/notification/migrations/20261129100000_inbox_soft_delete/migration.sql:6
+notification__notification_email_jobs ..> patient__patients : patient_id → id
+' services/apps/notification-service/src/email/email-delivery.service.ts:44
+notification__notification_email_jobs ..> appointment__appointments : appointment_id → id
+' services/apps/notification-service/src/email/email-delivery.service.ts:48
+medical_record__medical_outbox ..> notification__notification_email_jobs : id → event_id
+' services/apps/medical-record-service/src/medical/clinical-email-outbox.service.ts:22
+' services/apps/notification-service/src/notification.service.ts:62
+' services/apps/notification-service/src/email/email-delivery.service.ts:29
+billing__billing_outbox_events ..> notification__notification_email_jobs : id → event_id
+' services/apps/billing-service/src/billing/notification-outbox.service.ts:9
+' services/libs/platform/src/outbox/notification-relay.ts:33
+' services/apps/notification-service/src/notification.service.ts:78
+' services/apps/notification-service/src/email/email-delivery.service.ts:22
+notification__notifications ..> auth__accounts : recipient_account_id → id
+' services/apps/patient-service/src/patients/patients.service.ts:141
+' services/apps/notification-service/src/notification.service.ts:183
+' services/apps/notification-service/src/notification.service.ts:247
+notification__notification_email_jobs ..> medical_record__clinical_encounters : encounter_id → id
+' services/apps/notification-service/src/email/email-delivery.service.ts:29
+' services/apps/medical-record-service/src/medical/medical.service.ts:508
+
+@enduml

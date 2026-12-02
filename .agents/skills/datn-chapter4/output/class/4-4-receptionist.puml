@@ -1,0 +1,247 @@
+' Revision 9057d4d | services/prisma/receptionist/schema.prisma
+' ReceptionWorkSignalOutbox: services/prisma/receptionist/schema.prisma:6 -> reception_work_signal_outbox
+' ReceptionWorkInbox: services/prisma/receptionist/schema.prisma:16 -> reception_work_inbox
+' Receptionist: services/prisma/receptionist/schema.prisma:89 -> receptionists
+' ReceptionistProfile: services/prisma/receptionist/schema.prisma:105 -> receptionist_profiles
+' ReceptionCase: services/prisma/receptionist/schema.prisma:124 -> reception_cases
+' ReceptionAppointmentOperation: services/prisma/receptionist/schema.prisma:150 -> reception_appointment_operations
+' IdentityVerification: services/prisma/receptionist/schema.prisma:159 -> identity_verifications
+' Admission: services/prisma/receptionist/schema.prisma:176 -> admissions
+' AdmissionStatusHistory: services/prisma/receptionist/schema.prisma:205 -> admission_status_history
+' ReceptionIdempotencyRecord: services/prisma/receptionist/schema.prisma:221 -> reception_idempotency_records
+' ReceptionAuditLog: services/prisma/receptionist/schema.prisma:237 -> reception_audit_logs
+@startuml
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 210
+left to right direction
+
+class "ReceptionWorkSignalOutbox" as receptionist__ReceptionWorkSignalOutbox {
+  id : String
+  category : String
+  occurredAt : DateTime
+  availableAt : DateTime
+}
+class "ReceptionWorkInbox" as receptionist__ReceptionWorkInbox {
+  accountId : String
+  readBefore : DateTime?
+  hiddenBefore : DateTime?
+}
+class "Receptionist" as receptionist__Receptionist {
+  id : String
+  accountId : String
+  employeeCode : String
+  status : ReceptionistStatus
+  version : Int
+  createdByAccountId : String
+  updatedByAccountId : String
+  createdAt : DateTime
+  updatedAt : DateTime
+  profile : ReceptionistProfile?
+}
+class "ReceptionistProfile" as receptionist__ReceptionistProfile {
+  receptionistId : String
+  fullName : String
+  loginEmail : String?
+  workPhone : String?
+  address : String?
+  department : String?
+  gender : ReceptionistGender?
+  avatarUrl : String?
+  createdAt : DateTime
+  updatedAt : DateTime
+  receptionist : Receptionist
+}
+class "ReceptionCase" as receptionist__ReceptionCase {
+  id : String
+  type : ReceptionCaseType
+  appointmentId : String?
+  patientId : String
+  status : ReceptionCaseStatus
+  arrivalAt : DateTime
+  scheduledStartAtSnapshot : DateTime?
+  appointmentTypeSnapshot : String?
+  openedByAccountId : String
+  lastHandledByAccountId : String
+  workClaimedBy : String?
+  workClaimExpiresAt : DateTime?
+  workRunningToken : String?
+  workRunningAt : DateTime?
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  identityVerifications : IdentityVerification[]
+  admission : Admission?
+}
+class "ReceptionAppointmentOperation" as receptionist__ReceptionAppointmentOperation {
+  appointmentId : String
+  token : String
+  accountId : String
+  startedAt : DateTime
+}
+class "IdentityVerification" as receptionist__IdentityVerification {
+  id : String
+  receptionCaseId : String
+  method : IdentityVerificationMethod
+  result : IdentityVerificationResult
+  reasonCode : String?
+  note : String?
+  verifiedFields : String[]
+  performedByAccountId : String
+  performedAt : DateTime
+  receptionCase : ReceptionCase
+}
+class "Admission" as receptionist__Admission {
+  id : String
+  receptionCaseId : String
+  status : AdmissionStatus
+  currentStep : AdmissionStep
+  invoiceId : String?
+  paymentId : String?
+  medicalRecordId : String?
+  encounterId : String?
+  queueTicketId : String?
+  queueTicketCode : String?
+  queueRoomCode : String?
+  notificationDismissedAt : DateTime?
+  queueJourneyId : String?
+  appointmentCheckedInAt : DateTime?
+  lastErrorCode : String?
+  retryCount : Int
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  completedAt : DateTime?
+  receptionCase : ReceptionCase
+  history : AdmissionStatusHistory[]
+}
+class "AdmissionStatusHistory" as receptionist__AdmissionStatusHistory {
+  id : String
+  admissionId : String
+  fromStatus : AdmissionStatus
+  toStatus : AdmissionStatus
+  step : AdmissionStep
+  actorId : String?
+  reasonCode : String?
+  occurredAt : DateTime
+  admission : Admission
+}
+class "ReceptionIdempotencyRecord" as receptionist__ReceptionIdempotencyRecord {
+  id : String
+  actorId : String
+  operation : String
+  idempotencyKey : String
+  requestHash : String
+  resourceId : String?
+  responseStatus : Int
+  expiresAt : DateTime
+  createdAt : DateTime
+}
+class "ReceptionAuditLog" as receptionist__ReceptionAuditLog {
+  id : String
+  eventType : String
+  actorId : String
+  receptionistId : String?
+  caseId : String?
+  admissionId : String?
+  changedFields : String[]
+  reasonCode : String?
+  requestId : String
+  createdAt : DateTime
+}
+
+receptionist__Receptionist "1" -- "0..1" receptionist__ReceptionistProfile : profile / receptionist
+receptionist__ReceptionCase "1" -- "0..*" receptionist__IdentityVerification : identityVerifications / receptionCase
+receptionist__ReceptionCase "1" -- "0..1" receptionist__Admission : admission / receptionCase
+receptionist__Admission "1" -- "0..*" receptionist__AdmissionStatusHistory : history / admission
+
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    id : String
+  }
+}
+package "billing" {
+  class "Invoice" as billing__Invoice {
+    id : String
+  }
+}
+package "medical-record" {
+  class "ClinicalEncounter" as medical_record__ClinicalEncounter {
+    id : String
+  }
+}
+package "patient" {
+  class "Patient" as patient__Patient {
+    id : String
+  }
+}
+package "queue" {
+  class "QueueJourney" as queue__QueueJourney {
+    id : String
+  }
+  class "StageTicket" as queue__StageTicket {
+    id : String
+  }
+}
+
+receptionist__ReceptionAuditLog ..> receptionist__ReceptionCase : caseId → id
+' services/apps/receptionist-service/src/admission/reception-work.service.ts:78
+receptionist__ReceptionCase ..> appointment__Appointment : appointmentId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:38
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:74
+receptionist__ReceptionCase ..> patient__Patient : patientId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:39
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:107
+receptionist__Admission ..> billing__Invoice : invoiceId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:330
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:122
+receptionist__Admission ..> medical_record__ClinicalEncounter : encounterId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:390
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:177
+receptionist__Admission ..> queue__QueueJourney : queueJourneyId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:490
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+receptionist__Admission ..> queue__StageTicket : queueTicketId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:491
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+receptionist__ReceptionCase ..> receptionist__ReceptionWorkSignalOutbox : trigger / reception_cases
+' services/prisma/receptionist/migrations/20261109120000_reception_work_signals/migration.sql:22
+' services/prisma/receptionist/migrations/20261109120000_reception_work_signals/migration.sql:10
+receptionist__Admission ..> receptionist__ReceptionWorkSignalOutbox : trigger / admissions
+' services/prisma/receptionist/migrations/20261109120000_reception_work_signals/migration.sql:23
+' services/prisma/receptionist/migrations/20261109120000_reception_work_signals/migration.sql:10
+receptionist__ReceptionWorkInbox ..> receptionist__ReceptionCase : readBefore lọc updatedAt
+' services/apps/receptionist-service/src/admission/reception-work.service.ts:49
+' services/apps/receptionist-service/src/admission/reception-work.service.ts:42
+receptionist__ReceptionWorkInbox ..> receptionist__ReceptionWorkSignalOutbox : updateInbox
+' services/apps/receptionist-service/src/admission/reception-work.service.ts:62
+' services/apps/receptionist-service/src/admission/reception-work.service.ts:63
+receptionist__ReceptionAppointmentOperation ..> receptionist__ReceptionCase : token → workRunningToken
+' services/apps/receptionist-service/src/admission/reception-work.service.ts:25
+' services/apps/receptionist-service/src/admission/reception-work.service.ts:28
+receptionist__ReceptionIdempotencyRecord ..> receptionist__Receptionist : resourceId → id
+' services/apps/receptionist-service/src/receptionists/receptionists.service.ts:269
+' services/apps/receptionist-service/src/receptionists/receptionists.service.ts:290
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

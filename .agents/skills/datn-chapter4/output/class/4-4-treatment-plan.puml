@@ -1,0 +1,122 @@
+' Revision 9057d4d | services/prisma/treatment-plan/schema.prisma
+' TreatmentPlan: services/prisma/treatment-plan/schema.prisma:21 -> treatment_plans
+' TreatmentPlanItem: services/prisma/treatment-plan/schema.prisma:45 -> treatment_plan_items
+' TreatmentPlanTemplate: services/prisma/treatment-plan/schema.prisma:59 -> treatment_plan_templates
+' TreatmentPlanVersion: services/prisma/treatment-plan/schema.prisma:72 -> treatment_plan_versions
+@startuml
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 180
+left to right direction
+
+class "TreatmentPlan" as treatment_plan__TreatmentPlan {
+  id : String
+  patientId : String
+  pregnancyEpisodeId : String?
+  sourceEncounterId : String
+  authorDoctorId : String
+  status : TreatmentPlanStatus
+  title : String
+  summary : String
+  effectiveFrom : DateTime
+  effectiveTo : DateTime?
+  version : Int
+  activatedAt : DateTime?
+  completedAt : DateTime?
+  cancelledAt : DateTime?
+  cancelReason : String?
+  createdAt : DateTime
+  updatedAt : DateTime
+  items : TreatmentPlanItem[]
+  versions : TreatmentPlanVersion[]
+}
+class "TreatmentPlanItem" as treatment_plan__TreatmentPlanItem {
+  id : String
+  planId : String
+  type : String
+  title : String
+  description : String
+  dueAt : DateTime?
+  status : TreatmentPlanItemStatus
+  sortOrder : Int
+  completedAt : DateTime?
+  plan : TreatmentPlan
+}
+class "TreatmentPlanTemplate" as treatment_plan__TreatmentPlanTemplate {
+  id : String
+  category : String
+  title : String
+  content : String
+  sortOrder : Int
+  isActive : Boolean
+  createdAt : DateTime
+  updatedAt : DateTime
+}
+class "TreatmentPlanVersion" as treatment_plan__TreatmentPlanVersion {
+  id : String
+  planId : String
+  version : Int
+  snapshot : Json
+  changedBy : String
+  changeReason : String
+  createdAt : DateTime
+  plan : TreatmentPlan
+}
+treatment_plan__TreatmentPlan "1" -- "0..*" treatment_plan__TreatmentPlanItem : items / plan
+treatment_plan__TreatmentPlan "1" -- "0..*" treatment_plan__TreatmentPlanVersion : versions / plan
+
+package "doctor" {
+  class "Doctor" as doctor__Doctor {
+    id : String
+  }
+}
+package "medical-record" {
+  class "ClinicalEncounter" as medical_record__ClinicalEncounter {
+    id : String
+  }
+}
+package "patient" {
+  class "Patient" as patient__Patient {
+    id : String
+  }
+}
+
+treatment_plan__TreatmentPlan ..> medical_record__ClinicalEncounter : sourceEncounterId → id
+' services/apps/treatment-plan-service/src/treatment.controller.ts:37
+' services/apps/treatment-plan-service/src/treatment.service.ts:97
+treatment_plan__TreatmentPlanTemplate ..> treatment_plan__TreatmentPlanItem : title → title / content → description
+' frontend/src/modules/doctor/components/DoctorClinicalOrders.tsx:358
+' frontend/src/modules/doctor/components/DoctorClinicalOrders.tsx:359
+' services/apps/treatment-plan-service/src/treatment.service.ts:107
+treatment_plan__TreatmentPlan ..> patient__Patient : patientId → id
+' services/apps/treatment-plan-service/src/treatment.controller.ts:76
+' services/apps/treatment-plan-service/src/treatment.service.ts:95
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:33
+treatment_plan__TreatmentPlan ..> doctor__Doctor : authorDoctorId → id
+' services/apps/treatment-plan-service/src/treatment.controller.ts:70
+' services/apps/treatment-plan-service/src/treatment.service.ts:98
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:83
+' services/apps/doctor-service/src/doctors/doctor.service.ts:323
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

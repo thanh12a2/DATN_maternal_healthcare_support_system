@@ -1,0 +1,70 @@
+' UC-24 | 4.5.24 | Hệ thống gửi thông báo đặt lịch thành công
+' Reviewed revision 9057d4d
+' services/apps/appointment-service/src/appointments/appointment.service.ts
+' services/apps/notification-service/src/notification.service.ts
+' services/apps/notification-service/src/notification.controller.ts
+' frontend/src/shared/components/notifications/NotificationBell.tsx
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts
+' services/apps/notification-service/src/inbox.service.ts
+' services/apps/notification-service/src/database/prisma.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "PATIENT" as u
+boundary NotificationBell as ui
+participant kong as kong
+control NotificationOutboxService as outbox
+queue RabbitMQ as mq
+control NotificationService as svc
+control NotificationController as api
+control InboxService as inbox
+entity AppPrismaService as db
+
+autonumber "0:"
+outbox ->> mq : Phát publish('appointment.booked.v1', envelope)
+mq ->> svc : Gửi consume(e)
+svc -> db : Gọi notificationPendingEvent.upsert(...)
+svc -> svc : Gọi flush()
+svc -> db : Gọi $transaction → notification.upsert(...)
+u -> ui : Mở inbox
+ui -> kong ++ : Gọi GET /api/notifications/in-app
+kong -> api ++ : Chuyển GET /notifications/in-app\nNotificationController.listInbox
+api -> inbox ++ : Gọi list(auth.userId, page, auth.role)
+inbox -> db : Gọi notification.findMany(...) và notification.count(...)
+inbox -->> api -- : Trả Inbox
+api -->> kong -- : Trả Danh sách thông báo
+kong -->> ui -- : Chuyển Danh sách thông báo
+@enduml

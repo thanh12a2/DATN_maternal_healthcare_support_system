@@ -1,0 +1,83 @@
+' UC-08 | 4.5.8 | Lễ tân đặt lịch cho người đến trực tiếp
+' Reviewed revision 9057d4d
+' frontend/src/modules/receptionist/components/WalkInModal.tsx
+' frontend/src/services/receptionDesk.ts
+' services/apps/appointment-service/src/appointments/appointment.service.ts
+' services/apps/patient-service/src/patients/patients.controller.ts
+' services/apps/patient-service/src/patients/patients.service.ts
+' services/apps/appointment-service/src/appointments/appointment.controller.ts
+' services/apps/receptionist-service/src/admission/admission.controller.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "RECEPTIONIST" as u
+boundary WalkInModal as ui
+participant kong as kong
+control PatientsController as pat
+control PatientsService as ps
+control AppointmentController as api
+control AppointmentDomainService as svc
+control AdmissionController as rec
+
+autonumber "0:"
+u -> ui : Xác nhận lịch tại quầy
+opt !patientId
+  ui -> kong ++ : Gọi POST /api/patients
+  kong -> pat ++ : Chuyển POST /patients\nPatientsController.create
+  pat -> ps ++ : Gọi createByReceptionist(...)
+  ps -->> pat -- : Trả patientId
+  pat -->> kong -- : Trả patientId
+  kong -->> ui -- : Chuyển patientId
+end
+ui -> kong ++ : Gọi POST /api/appointment/slot-holds
+kong -> api ++ : Chuyển POST /slot-holds\nAppointmentController.hold
+api -> svc ++ : Gọi createHold(d, a, k)
+svc -->> api -- : Trả SlotHold
+api -->> kong -- : Trả holdId
+kong -->> ui -- : Chuyển holdId
+ui -> kong ++ : Gọi POST /api/appointment/appointments
+kong -> api ++ : Chuyển POST /appointments\nAppointmentController.create
+api -> svc ++ : Gọi createAppointment(d, a, k)
+svc -->> api -- : Trả Appointment (WALK_IN)
+api -->> kong -- : Trả appointmentId
+kong -->> ui -- : Chuyển appointmentId
+opt Có appointmentId và patientId
+  ui -> kong ++ : Gọi POST /api/reception/cases
+  kong -> rec ++ : Chuyển POST /reception/cases\nAdmissionController.open
+  rec -->> kong -- : Trả ReceptionCase hoặc lỗi
+  kong -->> ui -- : Chuyển ReceptionCase hoặc lỗi
+end
+@enduml

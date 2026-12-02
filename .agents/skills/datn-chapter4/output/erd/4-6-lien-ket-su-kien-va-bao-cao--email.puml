@@ -1,0 +1,86 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Sự kiện lâm sàng, thanh toán và gửi email
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 130
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "appointment" {
+
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "billing" {
+  entity "billing_outbox_events" as billing__billing_outbox_events #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "medical-record" {
+  entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+  entity "medical_outbox" as medical_record__medical_outbox #header:326896 {
+    {field} aggregate_id : uuid NOT NULL
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "notification" {
+  entity "notification_email_jobs" as notification__notification_email_jobs #header:326896 {
+    {field} patient_id : uuid NOT NULL
+    {field} appointment_id : uuid NOT NULL
+    {field} event_id : uuid NOT NULL
+    {field} encounter_id : uuid NULL
+  }
+
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+medical_record__medical_outbox ..> medical_record__clinical_encounters : aggregate_id → id
+' services/apps/medical-record-service/src/medical/medical.service.ts:1159
+notification__notification_email_jobs ..> patient__patients : patient_id → id
+' services/apps/notification-service/src/email/email-delivery.service.ts:44
+notification__notification_email_jobs ..> appointment__appointments : appointment_id → id
+' services/apps/notification-service/src/email/email-delivery.service.ts:48
+medical_record__medical_outbox ..> notification__notification_email_jobs : id → event_id
+' services/apps/medical-record-service/src/medical/clinical-email-outbox.service.ts:22
+' services/apps/notification-service/src/notification.service.ts:62
+' services/apps/notification-service/src/email/email-delivery.service.ts:29
+billing__billing_outbox_events ..> notification__notification_email_jobs : id → event_id
+' services/apps/billing-service/src/billing/notification-outbox.service.ts:9
+' services/libs/platform/src/outbox/notification-relay.ts:33
+' services/apps/notification-service/src/notification.service.ts:78
+' services/apps/notification-service/src/email/email-delivery.service.ts:22
+notification__notification_email_jobs ..> medical_record__clinical_encounters : encounter_id → id
+' services/apps/notification-service/src/email/email-delivery.service.ts:29
+' services/apps/medical-record-service/src/medical/medical.service.ts:508
+
+@enduml

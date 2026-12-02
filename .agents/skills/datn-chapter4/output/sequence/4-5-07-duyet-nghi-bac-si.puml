@@ -1,0 +1,84 @@
+' UC-07 | 4.5.7 | Bác sĩ xin nghỉ và quản lý duyệt
+' Reviewed revision 9057d4d
+' frontend/src/modules/doctor/components/DoctorLeaveRequestPanel.tsx
+' frontend/src/modules/clinic-manager/components/DoctorLeaveApprovals.tsx
+' services/apps/doctor-service/src/doctors/doctor.controller.ts
+' services/apps/doctor-service/src/doctors/doctor.service.ts
+' services/apps/doctor-service/src/database/prisma.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "DOCTOR" as u
+boundary DoctorLeaveRequestPanel as ui
+actor "CLINIC_MANAGER / ADMIN" as manager
+boundary DoctorLeaveApprovals as mui
+participant kong as kong
+control DoctorController as api
+control DoctorDomainService as svc
+participant "appointment-service" as appt
+entity PrismaService as db
+
+autonumber "0:"
+u -> ui : Chọn ca cần nghỉ
+ui -> kong ++ : Gọi POST /api/doctors/me/leave-requests
+kong -> api ++ : Chuyển POST /doctors/me/leave-requests\nDoctorController.requestLeave
+api -> svc ++ : Gọi requestLeave(dto, identity, key, requestId)
+svc -> db : Gọi doctorLeaveRequest.create(...)
+svc -->> api -- : Yêu cầu nghỉ
+api -->> kong -- : Yêu cầu nghỉ
+kong -->> ui -- : Yêu cầu nghỉ
+manager -> mui : Duyệt yêu cầu
+mui -> kong : Gọi POST /api/doctors/leave-requests/:requestId/approve
+kong -> api : Chuyển POST /doctors/leave-requests/:requestId/approve\nDoctorController.approveLeave
+api -> svc : Gọi reviewLeave(requestId, ...)
+svc -> svc : Gọi assertNoAppointmentsInWindow(...)
+svc -> appt ++ : Gọi GET /appointments (query theo cửa sổ ca)
+appt -->> svc -- : Trả Appointment đang hoạt động
+alt Còn lịch trùng
+  svc -->> api : Trả SHIFT_HAS_APPOINTMENTS
+  api -->> kong : Trả HTTP 409 Conflict · SHIFT_HAS_APPOINTMENTS
+  kong -->> mui : Chuyển HTTP 409 Conflict · SHIFT_HAS_APPOINTMENTS
+else Dữ liệu lịch hẹn không khả dụng
+  svc -->> api : Trả APPOINTMENT_DEPENDENCY_UNAVAILABLE
+  api -->> kong : Trả HTTP 503 Service Unavailable · APPOINTMENT_DEPENDENCY_UNAVAILABLE
+  kong -->> mui : Chuyển HTTP 503 Service Unavailable · APPOINTMENT_DEPENDENCY_UNAVAILABLE
+else Có thể duyệt
+  svc -> db : Gọi doctorLeaveRequest.updateMany(...) → doctorAvailability.create(...)\n→ doctorLeaveRequest.update(... availabilityId)
+  svc -->> api : Trả APPROVED
+  api -->> kong : Trả APPROVED
+  kong -->> mui : Chuyển APPROVED
+end
+@enduml

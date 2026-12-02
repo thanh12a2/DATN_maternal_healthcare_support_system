@@ -1,0 +1,62 @@
+' Revision 9057d4d | services/prisma/reporting/schema.prisma
+' ConsumedEvent: services/prisma/reporting/schema.prisma:19 -> reporting_consumed_events
+' DailyMetric: services/prisma/reporting/schema.prisma:29 -> daily_metrics
+@startuml
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 100
+skinparam ranksep 70
+top to bottom direction
+
+class "ConsumedEvent" as reporting__ConsumedEvent {
+  eventId : String
+  eventType : String
+  occurredAt : DateTime
+  payloadHash : String
+  processedAt : DateTime
+}
+class "DailyMetric" as reporting__DailyMetric {
+  id : String
+  businessDate : DateTime
+  reportType : String
+  dimensionKey : String
+  dimensions : Json
+  measures : Json
+  version : Int
+  updatedAt : DateTime
+}
+
+package "appointment" {
+  class "AppointmentOutboxEvent" as appointment__AppointmentOutboxEvent {
+    id : String
+  }
+}
+
+reporting__ConsumedEvent ..> reporting__DailyMetric : consume(event) / $transaction
+' services/apps/reporting-service/src/reporting.service.ts:56
+' services/apps/reporting-service/src/reporting.service.ts:81
+appointment__AppointmentOutboxEvent ..> reporting__ConsumedEvent : id → eventId
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:26
+' services/apps/reporting-service/src/reporting.service.ts:36
+' services/apps/reporting-service/src/reporting.service.ts:25
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

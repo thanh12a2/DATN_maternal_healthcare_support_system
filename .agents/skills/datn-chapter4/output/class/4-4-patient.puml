@@ -1,0 +1,104 @@
+' Revision 9057d4d | services/prisma/patient/schema.prisma
+' Patient: services/prisma/patient/schema.prisma:11 -> patients
+' EmergencyContact: services/prisma/patient/schema.prisma:34 -> emergency_contacts
+' PatientAuditLog: services/prisma/patient/schema.prisma:51 -> patient_audit_logs
+' IdempotencyRecord: services/prisma/patient/schema.prisma:68 -> idempotency_records
+@startuml
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 210
+left to right direction
+
+class "Patient" as patient__Patient {
+  id : String
+  authAccountId : String?
+  fullName : String
+  normalizedFullName : String
+  dateOfBirth : DateTime
+  phoneNumber : String
+  nationalIdCiphertext : String?
+  nationalIdLookupHash : String?
+  address : String?
+  version : Int
+  createdByAccountId : String
+  updatedByAccountId : String
+  createdAt : DateTime
+  updatedAt : DateTime
+  emergencyContacts : EmergencyContact[]
+  auditLogs : PatientAuditLog[]
+}
+class "EmergencyContact" as patient__EmergencyContact {
+  id : String
+  patientId : String
+  fullName : String
+  relationship : String
+  phoneNumber : String
+  isPrimary : Boolean
+  priority : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  patient : Patient
+}
+class "PatientAuditLog" as patient__PatientAuditLog {
+  id : String
+  eventType : String
+  actorId : String
+  actorRole : String
+  patientId : String?
+  changedFields : String[]
+  requestId : String
+  metadata : Json?
+  createdAt : DateTime
+  patient : Patient?
+}
+class "IdempotencyRecord" as patient__IdempotencyRecord {
+  id : String
+  actorId : String
+  operation : String
+  idempotencyKey : String
+  requestHash : String
+  patientId : String?
+  status : String
+  expiresAt : DateTime
+  createdAt : DateTime
+}
+
+patient__Patient "1" -- "0..*" patient__EmergencyContact : emergencyContacts / patient
+patient__Patient "0..1" -- "0..*" patient__PatientAuditLog : auditLogs / patient
+
+package "auth" {
+  class "Account" as auth__Account {
+    id : String
+  }
+}
+
+patient__IdempotencyRecord ..> patient__Patient : patientId → id
+' services/apps/patient-service/src/patients/patients.service.ts:328
+patient__Patient ..> auth__Account : authAccountId → id
+' services/apps/patient-service/src/patients/patients.service.ts:60
+' services/apps/auth-service/src/accounts/accounts.repository.ts:48
+' services/apps/auth-service/src/tokens/access-token.service.ts:38
+' services/apps/patient-service/src/auth/jwt-verifier.service.ts:57
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

@@ -1,0 +1,176 @@
+' Revision 9057d4d | services/prisma/medical-record/schema.prisma
+' ClinicalEncounter: services/prisma/medical-record/schema.prisma:52 -> clinical_encounters
+' EncounterPretermAssessment: services/prisma/medical-record/schema.prisma:83 -> encounter_preterm_assessments
+' EncounterAppointmentSync: services/prisma/medical-record/schema.prisma:97 -> encounter_appointment_sync
+' EncounterAssignment: services/prisma/medical-record/schema.prisma:116 -> encounter_assignments
+' PregnancyEpisode: services/prisma/medical-record/schema.prisma:131 -> pregnancy_episodes
+' VitalSign: services/prisma/medical-record/schema.prisma:147 -> vital_signs
+' ClinicalNote: services/prisma/medical-record/schema.prisma:164 -> clinical_notes
+' Diagnosis: services/prisma/medical-record/schema.prisma:176 -> diagnoses
+' ClinicalServiceOrder: services/prisma/medical-record/schema.prisma:189 -> clinical_service_orders
+' ExternalClinicalReference: services/prisma/medical-record/schema.prisma:209 -> external_clinical_references
+' EncounterAmendment: services/prisma/medical-record/schema.prisma:222 -> encounter_amendments
+' MedicalAudit: services/prisma/medical-record/schema.prisma:249 -> medical_audit
+' MedicalOutbox: services/prisma/medical-record/schema.prisma:261 -> medical_outbox
+' ClinicalFileUploadLock: services/prisma/medical-record/schema.prisma:275 -> clinical_file_upload_locks
+@startuml
+title Hồ sơ ca khám và dữ liệu lâm sàng
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 180
+top to bottom direction
+
+class "ClinicalEncounter" as medical_record__ClinicalEncounter {
+  id : String
+  appointmentId : String
+  patientId : String
+  pregnancyEpisodeId : String?
+  primaryDoctorId : String
+  state : EncounterState
+  chiefComplaint : String?
+  clinicalSummary : String?
+  startedAt : DateTime?
+  reviewReadyAt : DateTime?
+  finalizedAt : DateTime?
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  pregnancyEpisode : PregnancyEpisode?
+  assignments : EncounterAssignment[]
+  vitalSigns : VitalSign[]
+  notes : ClinicalNote[]
+  diagnoses : Diagnosis[]
+  orders : ClinicalServiceOrder[]
+  externalReferences : ExternalClinicalReference[]
+  amendments : EncounterAmendment[]
+  appointmentSyncJobs : EncounterAppointmentSync[]
+  pretermAssessments : EncounterPretermAssessment[]
+}
+
+class "EncounterAssignment" as medical_record__EncounterAssignment {
+  id : String
+  encounterId : String
+  staffId : String
+  role : AssignmentRole
+  status : AssignmentStatus
+  assignedAt : DateTime
+  endedAt : DateTime?
+  encounter : ClinicalEncounter
+}
+class "PregnancyEpisode" as medical_record__PregnancyEpisode {
+  id : String
+  patientId : String
+  status : PregnancyEpisodeStatus
+  estimatedDueDate : DateTime?
+  lastMenstrualPeriod : DateTime?
+  riskLevel : PregnancyRiskLevel
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  encounters : ClinicalEncounter[]
+}
+class "VitalSign" as medical_record__VitalSign {
+  id : String
+  encounterId : String
+  systolic : Int?
+  diastolic : Int?
+  heartRate : Int?
+  temperature : Decimal?
+  weight : Decimal?
+  height : Decimal?
+  recordedBy : String
+  recordedAt : DateTime
+  encounter : ClinicalEncounter
+}
+class "ClinicalNote" as medical_record__ClinicalNote {
+  id : String
+  encounterId : String
+  text : String
+  authorId : String
+  createdAt : DateTime
+  encounter : ClinicalEncounter
+}
+class "Diagnosis" as medical_record__Diagnosis {
+  id : String
+  encounterId : String
+  code : String
+  description : String
+  doctorId : String
+  createdAt : DateTime
+  encounter : ClinicalEncounter
+}
+class "ClinicalServiceOrder" as medical_record__ClinicalServiceOrder {
+  id : String
+  encounterId : String
+  catalogServiceId : String
+  stageCode : String
+  orderedByDoctorId : String
+  requiredResult : Boolean
+  billableSnapshot : Boolean
+  status : ServiceOrderStatus
+  structuredResult : Json?
+  performedAt : DateTime?
+  verifiedAt : DateTime?
+  version : Int
+  createdAt : DateTime
+  encounter : ClinicalEncounter
+}
+class "ExternalClinicalReference" as medical_record__ExternalClinicalReference {
+  id : String
+  encounterId : String
+  resourceType : String
+  resourceId : String
+  createdAt : DateTime
+  encounter : ClinicalEncounter
+}
+class "EncounterAmendment" as medical_record__EncounterAmendment {
+  id : String
+  encounterId : String
+  section : String
+  reason : String
+  patch : Json
+  authorDoctorId : String
+  createdAt : DateTime
+  encounter : ClinicalEncounter
+}
+class "ClinicalFileUploadLock" as medical_record__ClinicalFileUploadLock {
+  encounterId : String
+  token : String
+  startedAt : DateTime
+}
+
+medical_record__ClinicalEncounter "0..*" -- "0..1" medical_record__PregnancyEpisode : pregnancyEpisode / encounters
+medical_record__ClinicalEncounter "1" -- "0..*" medical_record__EncounterAssignment : assignments / encounter
+medical_record__ClinicalEncounter "1" -- "0..*" medical_record__VitalSign : vitalSigns / encounter
+medical_record__ClinicalEncounter "1" -- "0..*" medical_record__ClinicalNote : notes / encounter
+medical_record__ClinicalEncounter "1" -- "0..*" medical_record__Diagnosis : diagnoses / encounter
+medical_record__ClinicalEncounter "1" -- "0..*" medical_record__ClinicalServiceOrder : orders / encounter
+medical_record__ClinicalEncounter "1" -- "0..*" medical_record__ExternalClinicalReference : externalReferences / encounter
+medical_record__ClinicalEncounter "1" -- "0..*" medical_record__EncounterAmendment : amendments / encounter
+
+medical_record__ClinicalFileUploadLock ..> medical_record__ClinicalEncounter : encounterId → id (FK PostgreSQL)
+' services/apps/medical-record-service/src/medical/medical.service.ts:1134
+' services/apps/medical-record-service/src/medical/medical.service.ts:1135
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

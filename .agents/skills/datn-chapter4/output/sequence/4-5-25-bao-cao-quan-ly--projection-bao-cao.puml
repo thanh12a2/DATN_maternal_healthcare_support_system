@@ -1,0 +1,61 @@
+' UC-25 | Reporting nhận sự kiện và cập nhật chỉ số theo ngày
+' Revision 9057d4d
+' services/apps/reporting-service/src/reporting.service.ts
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 230
+
+queue RabbitMQ as mq
+control ReportingService as svc
+entity AppPrismaService as db
+
+autonumber "0:"
+mq ->> svc : Gửi consume(event) // appointment.booked.v1
+svc -> svc : Gọi Xếp xử lý theo mutex
+svc -> svc : Chọn eventId và tính businessDate theo UTC+7
+svc -> db : Gọi consumedEvent.findUnique({ where: { eventId } })
+alt Đã ghi eventId
+  svc -> svc : Gọi return
+else Chưa có
+  group $transaction
+    svc -> db : Gọi consumedEvent.create(eventId, eventType, occurredAt, payloadHash)
+    svc -> svc : Gọi upsertMetric('APPOINTMENT_DAILY', 'ALL', ...)
+    svc -> db : Gọi dailyMetric.findUnique(businessDate_reportType_dimensionKey)
+    db -->> svc : Trả old.measures nếu có
+    svc -> svc : Gọi m.total = Number(m.total ?? 0) + 1
+    svc -> db : Gọi dailyMetric.upsert(create hoặc update version + 1)
+  end
+end
+@enduml

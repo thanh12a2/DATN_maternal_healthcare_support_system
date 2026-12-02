@@ -1,0 +1,73 @@
+' Ví dụ GET /api/patients/me từ mã nguồn.
+' frontend/src/modules/patient/pages/PatientProfilePage.tsx
+' docs/api-specs/kong.yml: patient-service-route
+' services/apps/patient-service/src/patients/patients.controller.ts
+' services/apps/patient-service/src/patients/patients.service.ts
+' services/apps/patient-service/src/database/patient-database.service.ts
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+
+actor "PATIENT" as patient
+boundary "PatientProfilePage" as ui
+participant "kong" as gateway
+control "PatientsController" as api
+control "PatientsService" as svc
+entity "PatientDatabaseService" as db
+
+autonumber "0:"
+patient -> ui ++ : Mở hồ sơ
+ui -> gateway ++ : Gọi GET /api/patients/me
+gateway -> api ++ : Chuyển GET /patients/me
+note over api : @UseGuards(PatientAuthGuard)
+api -> svc ++ : Gọi getMe(request.patientAuth!)
+svc -> svc : Gọi patientOnly(auth)
+svc -> db ++ : Gọi patient.findUnique · authAccountId, emergencyContacts
+db -->> svc -- : Trả patient
+alt patient
+  svc -> svc : Gọi presentPatient(patient, this.crypto)
+  svc -->> api : Trả hồ sơ bệnh nhân
+  api -->> gateway : Trả HTTP 200 OK · { data }
+  gateway -->> ui : Chuyển HTTP 200 OK · { data }
+  ui -> ui : Gọi setProfile(data)
+else !patient
+  svc -->> api : Ném DomainException · PATIENT_PROFILE_NOT_FOUND
+  api -->> gateway : Trả HTTP 404 Not Found · PATIENT_PROFILE_NOT_FOUND
+  gateway -->> ui : Chuyển HTTP 404 Not Found · PATIENT_PROFILE_NOT_FOUND
+  ui -> ui : Gọi setIsNewProfile(true)
+end
+deactivate svc
+deactivate api
+deactivate gateway
+deactivate ui
+@enduml

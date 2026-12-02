@@ -1,0 +1,72 @@
+' UC-20 | 4.5.20 | Thai phụ xem hồ sơ và kết quả khám
+' Reviewed revision 9057d4d
+' frontend/src/modules/patient/pages/PatientMedicalRecordsPage.tsx
+' frontend/src/services/patientHealth.ts
+' services/apps/medical-record-service/src/medical/medical.controller.ts
+' services/apps/medical-record-service/src/medical/medical.service.ts
+' services/apps/prescription-service/src/prescription.controller.ts
+' services/apps/prescription-service/src/prescription.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "PATIENT" as u
+boundary PatientMedicalRecordsPage as ui
+participant kong as kong
+control MedicalController as api
+control MedicalDomainService as svc
+control PrescriptionController as rx
+control PrescriptionService as rxs
+
+autonumber "0:"
+u -> ui : Mở hồ sơ khám
+par listPatientEncounters(auth.request)
+  ui -> kong ++ : Gọi GET /api/medical-records/encounters
+  kong -> api ++ : Chuyển GET /encounters\nMedicalController.listEncounters
+  api -> svc ++ : Gọi scopeReadQuery(query, auth)
+  api -> svc : Gọi listEncounters(scopedQuery, doctorId)
+  svc -->> api -- : Trả ClinicalEncounter[]
+  api -->> kong -- : Trả Dữ liệu ca khám
+  kong -->> ui -- : Chuyển Dữ liệu ca khám
+else listPatientPrescriptions(auth.request)
+  ui -> kong ++ : Gọi GET /api/prescriptions
+  kong -> rx ++ : Chuyển GET /\nPrescriptionController.listPrescriptions
+  rx -> rxs ++ : Gọi listRest(q)
+  rxs -->> rx -- : Trả Dữ liệu đơn
+  rx -->> kong -- : Trả Dữ liệu đơn thuốc
+  kong -->> ui -- : Chuyển Dữ liệu đơn thuốc
+end
+ui -> ui : Gọi Promise.allSettled(...)
+@enduml

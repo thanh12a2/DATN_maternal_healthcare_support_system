@@ -1,0 +1,114 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Chỉ định, đánh giá và hóa đơn
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 170
+skinparam ranksep 250
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "appointment" {
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} reception_case_id : uuid NULL
+    {field} encounter_id : uuid NULL
+  }
+}
+package "billing" {
+  entity "invoice_lines" as billing__invoice_lines #header:326896 {
+    {field} source_reference_id : uuid NOT NULL
+  }
+  entity "invoices" as billing__invoices #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} appointment_id : uuid NOT NULL
+    {field} encounter_id : uuid NULL
+  }
+}
+package "catalog" {
+  entity "medical_services" as catalog__medical_services #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "doctor" {
+  entity "doctors" as doctor__doctors #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "document" {
+  entity "documents" as document__documents #header:326896 {
+    {field} owner_id : uuid NOT NULL
+  }
+}
+package "medical-record" {
+  entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} appointment_id : uuid NOT NULL
+    {field} primary_doctor_id : uuid NOT NULL
+    {field} patient_id : uuid NOT NULL
+  }
+  entity "clinical_service_orders" as medical_record__clinical_service_orders #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+
+  entity "encounter_preterm_assessments" as medical_record__encounter_preterm_assessments #header:326896 {
+    {field} service_id : uuid NOT NULL
+    {field} doctor_id : uuid NOT NULL
+  }
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+billing__invoices ||--o{ billing__invoice_lines : invoice_id
+medical_record__clinical_encounters ||--o{ medical_record__clinical_service_orders : encounter_id
+medical_record__clinical_encounters ||--o{ medical_record__encounter_preterm_assessments : encounter_id
+document__documents ..> medical_record__clinical_encounters : owner_id → id [ENCOUNTER]
+' services/apps/document-service/src/document.service.ts:255
+' services/apps/document-service/src/document.service.ts:278
+billing__invoices ..> medical_record__clinical_encounters : encounter_id → id
+' services/apps/billing-service/src/billing/billing.service.ts:612
+' services/apps/billing-service/src/billing/billing.service.ts:602
+medical_record__clinical_encounters ..> doctor__doctors : primary_doctor_id → id
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:182
+' services/apps/medical-record-service/src/medical/medical.service.ts:91
+medical_record__encounter_preterm_assessments ..> catalog__medical_services : service_id → id
+' services/apps/medical-record-service/src/medical/encounter-preterm.gateway.ts:48
+' services/apps/medical-record-service/src/medical/encounter-preterm.service.ts:131
+billing__invoice_lines ..> appointment__appointments : source_reference_id → id [APPOINTMENT_SNAPSHOT]
+' services/apps/billing-service/src/billing/billing.service.ts:130
+billing__invoice_lines ..> medical_record__clinical_service_orders : source_reference_id → id [PERFORMED_SERVICE]
+' frontend/src/modules/doctor/components/DoctorClinicalServiceOrders.tsx:218
+' services/apps/billing-service/src/billing/billing.service.ts:621
+' services/apps/billing-service/src/billing/billing.service.ts:722
+medical_record__encounter_preterm_assessments ..> doctor__doctors : doctor_id → id
+' services/apps/medical-record-service/src/medical/doctor-identity.gateway.ts:43
+' services/apps/medical-record-service/src/medical/encounter-preterm.service.ts:94
+medical_record__clinical_encounters ..> patient__patients : patient_id → id
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:181
+' services/apps/medical-record-service/src/medical/medical.service.ts:83
+
+@enduml

@@ -1,0 +1,72 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Tài khoản, hồ sơ và tư vấn
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "auth" {
+  entity "accounts" as auth__accounts #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "consultation" {
+  entity "consultation_threads" as consultation__consultation_threads #header:326896 {
+    {field} patient_id : uuid NOT NULL
+    {field} assigned_doctor_id : uuid NULL
+  }
+}
+package "doctor" {
+  entity "doctors" as doctor__doctors #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} account_id : uuid NOT NULL
+  }
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} auth_account_id : uuid NULL
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+patient__patients ..> auth__accounts : auth_account_id → id
+' services/apps/patient-service/src/patients/patients.service.ts:60
+' services/apps/auth-service/src/accounts/accounts.repository.ts:48
+' services/apps/auth-service/src/tokens/access-token.service.ts:38
+' services/apps/patient-service/src/auth/jwt-verifier.service.ts:57
+consultation__consultation_threads ..> patient__patients : patient_id → id
+' services/apps/consultation-service/src/consultation.controller.ts:47
+' services/apps/consultation-service/src/consultation.service.ts:34
+consultation__consultation_threads ..> doctor__doctors : assigned_doctor_id → id
+' services/apps/consultation-service/src/consultation.controller.ts:54
+' services/apps/consultation-service/src/consultation.service.ts:40
+doctor__doctors ..> auth__accounts : account_id → id
+' services/apps/doctor-service/src/doctors/doctor.service.ts:226
+' services/apps/doctor-service/src/doctors/doctor.service.ts:546
+' services/apps/doctor-service/src/doctors/doctor.service.ts:254
+
+@enduml

@@ -1,0 +1,105 @@
+' UC-05 | Giữ chỗ và xác nhận đặt lịch trong giao dịch
+' Revision 9057d4d
+' services/apps/appointment-service/src/appointments/appointment.service.ts
+' services/apps/appointment-service/src/appointments/dependency.gateway.ts
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 230
+
+control AppointmentController as api
+control AppointmentDomainService as svc
+control AppointmentDependencyGateway as deps
+entity AppointmentPrismaService as db
+
+autonumber "0:"
+group AppointmentController.hold
+  api -> svc ++ : Gọi createHold(dto, auth, key)
+  svc -> svc : Gọi key(key), resolvePatientId(dto.patientId, auth)
+  svc -> deps : Gọi patientEligibility(patientId, ctx)
+  svc -> deps : Gọi offering(dto.serviceId, effectiveRank, start, ctx)
+  note right of svc : Luồng chọn bác sĩ và slot đi trước replay('create-hold', idem, hash)
+  svc -> db : Gọi appointmentIdempotencyRecord.findUnique(scope_key)
+  alt Có bản ghi cùng requestHash
+    svc -->> api : Trả responseBody
+  else Có bản ghi khác requestHash
+    svc -->> api : Ném AppointmentDomainException · 409 Conflict · IDEMPOTENCY_KEY_REUSED
+  else Chưa có replay
+    group $transaction Serializable
+      svc -> db : Gọi slotHold.updateMany(ACTIVE hết hạn → EXPIRED)
+      par appointment.count
+        svc -> db : Kiểm tra trùng lịch bác sĩ
+      else slotHold.count
+        svc -> db : Kiểm tra hold ACTIVE còn hạn
+      end
+      alt Trùng slot
+        svc -->> api : Ném AppointmentDomainException · 409 Conflict · SLOT_NOT_AVAILABLE
+      else Còn slot
+        svc -> db : Gọi slotHold.create(... expiresAt)
+        svc -> db : Gọi appointmentIdempotencyRecord.create(scope: create-hold, resourceId: hold.id)
+        svc -->> api : Trả presentHold(hold)
+      end
+    end
+  end
+  deactivate svc
+end
+group AppointmentController.create
+  api -> svc ++ : Gọi createAppointment(dto, auth, key)
+  svc -> db : Gọi replay('create-appointment', idem, hash)
+  alt Có replay hợp lệ
+    svc -->> api : Trả responseBody
+  else requestHash khác
+    svc -->> api : Ném AppointmentDomainException · 409 Conflict · IDEMPOTENCY_KEY_REUSED
+  else Tạo mới
+    svc -> db : Gọi slotHold.findUnique(id: dto.holdId)
+    svc -> svc : Gọi authorizePatient(hold.patientId, auth)
+    svc -> deps : Gọi patientEligibility, offering, doctorEligibility, queueEstimate
+    group $transaction Serializable
+      svc -> db : Gọi slotHold.updateMany(ACTIVE và còn hạn → CONSUMED)
+      alt consumed.count !== 1
+        svc -->> api : Ném AppointmentDomainException · 409 Conflict · HOLD_EXPIRED
+      else Giữ chỗ hợp lệ
+        svc -> db : Gọi appointment.create(...)
+        svc -> db : Gọi slotHold.update(consumedByAppointmentId: appointment.id)
+        svc -> svc : Gọi auditOutbox(tx, appointment, 'appointment.booked.v1', auth.userId)
+        svc -> db : Gọi appointmentIdempotencyRecord.create(scope: create-appointment)
+      end
+    end
+    opt Giao dịch thành công
+      svc -> svc : Gọi emitRealtime('appointment.created', createdAppointment, 'UNPAID')
+      svc -->> api : Trả presentAppointment(appointment)
+    end
+  end
+  deactivate svc
+end
+@enduml

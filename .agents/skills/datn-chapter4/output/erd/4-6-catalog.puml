@@ -1,0 +1,134 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/catalog/migrations/20260923203000_catalog_foundation/migration.sql
+' services/prisma/catalog/migrations/20261031004000_remove_service_categories/migration.sql
+' services/prisma/catalog/migrations/20261031020000_add_medical_service_content/migration.sql
+' services/prisma/catalog/migrations/20261129180000_service_preterm_prediction/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 100
+skinparam ranksep 70
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "base_prices" as catalog__base_prices #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} medical_service_id : uuid <<FK>> NOT NULL
+  {field} amount_minor : bigint NOT NULL
+  {field} currency : character(3) NOT NULL
+  {field} effective_from : timestamp(6) with time zone NOT NULL
+  {field} effective_to : timestamp(6) with time zone NULL
+  {field} status : "PriceStatus" NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+entity "catalog_tags" as catalog__catalog_tags #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} code : character varying(50) <<UK>> NOT NULL
+  {field} slug : character varying(160) <<UK>> NOT NULL
+  {field} name : character varying(120) NOT NULL
+  {field} group : "TagGroup" NOT NULL
+  {field} description : character varying(500) NULL
+  {field} status : "CatalogStatus" NOT NULL
+  {field} sort_order : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+entity "doctor_rank_surcharges" as catalog__doctor_rank_surcharges #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} rank_code : character varying(50) NOT NULL
+  {field} amount_minor : bigint NOT NULL
+  {field} currency : character(3) NOT NULL
+  {field} effective_from : timestamp(6) with time zone NOT NULL
+  {field} effective_to : timestamp(6) with time zone NULL
+  {field} status : "PriceStatus" NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+entity "medical_service_tags" as catalog__medical_service_tags #header:326896 {
+  {field} medical_service_id : uuid <<PK, FK>> NOT NULL
+  {field} tag_id : uuid <<PK, FK>> NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "medical_services" as catalog__medical_services #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} code : character varying(50) <<UK>> NOT NULL
+  {field} slug : character varying(160) <<UK>> NOT NULL
+  {field} name : character varying(200) NOT NULL
+  {field} summary : character varying(500) NULL
+  {field} description : text NULL
+  {field} kind : "MedicalServiceKind" NOT NULL
+  {field} specialty_id : uuid NULL
+  {field} thumbnail_url : character varying(2048) NULL
+  {field} duration_minutes : integer NULL
+  {field} booking_enabled : boolean NOT NULL
+  {field} doctor_rank_selection_policy : "DoctorRankSelectionPolicy" NOT NULL
+  {field} status : "CatalogStatus" NOT NULL
+  {field} version : integer NOT NULL
+  {field} published_at : timestamp(6) with time zone NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+  {field} content : jsonb NULL
+  {field} preterm_prediction_enabled : boolean NOT NULL
+}
+
+catalog__medical_services ||--o{ catalog__base_prices : medical_service_id
+catalog__medical_services ||--o{ catalog__medical_service_tags : medical_service_id
+catalog__catalog_tags ||--o{ catalog__medical_service_tags : tag_id
+
+package "appointment" {
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} service_id : uuid NOT NULL
+    {field} rank_surcharge_price_id : uuid NULL
+    {field} base_price_id : uuid NOT NULL
+  }
+  entity "slot_holds" as appointment__slot_holds #header:326896 {
+    {field} service_id : uuid NOT NULL
+  }
+}
+package "medical-record" {
+  entity "encounter_preterm_assessments" as medical_record__encounter_preterm_assessments #header:326896 {
+    {field} service_id : uuid NOT NULL
+  }
+}
+
+appointment__appointments ..> catalog__medical_services : service_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:769
+' services/apps/appointment-service/src/appointments/dependency.gateway.ts:138
+catalog__doctor_rank_surcharges ..> appointment__appointments : id → rank_surcharge_price_id
+' services/apps/service-catalog-service/src/grpc/catalog-grpc.controller.ts:97
+' services/apps/appointment-service/src/appointments/appointment.service.ts:832
+catalog__base_prices ..> appointment__appointments : id → base_price_id
+' services/apps/service-catalog-service/src/grpc/catalog-grpc.controller.ts:96
+' services/apps/appointment-service/src/appointments/appointment.service.ts:830
+medical_record__encounter_preterm_assessments ..> catalog__medical_services : service_id → id
+' services/apps/medical-record-service/src/medical/encounter-preterm.gateway.ts:48
+' services/apps/medical-record-service/src/medical/encounter-preterm.service.ts:131
+appointment__slot_holds ..> catalog__medical_services : service_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:480
+' services/apps/appointment-service/src/appointments/appointment.service.ts:699
+
+@enduml

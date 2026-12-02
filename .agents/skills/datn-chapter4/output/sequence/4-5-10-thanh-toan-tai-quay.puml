@@ -1,0 +1,87 @@
+' UC-10 | 4.5.10 | Lễ tân thu tiền hoặc gửi chuyển khoản chờ duyệt
+' Reviewed revision 9057d4d
+' frontend/src/services/receptionDesk.ts
+' frontend/src/services/clinicManager.ts
+' services/apps/billing-service/src/billing/billing.controller.ts
+' services/apps/billing-service/src/billing/billing.service.ts
+' frontend/src/modules/receptionist/pages/ReceptionistWorkspacePage.tsx
+' frontend/src/modules/clinic-manager/pages/ClinicManagerWorkspacePage.tsx
+' services/apps/billing-service/src/database/prisma.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "RECEPTIONIST" as u
+boundary ReceptionistWorkspacePage as ui
+actor "CLINIC_MANAGER / ADMIN" as manager
+boundary ClinicManagerWorkspacePage as mui
+participant kong as kong
+control BillingController as api
+control BillingDomainService as svc
+entity BillingPrismaService as db
+
+autonumber "0:"
+u -> ui : Ghi nhận thanh toán
+ui -> kong : Gọi POST /api/billing/invoices/:id/payments
+kong -> api : Chuyển POST /invoices/:id/payments\nBillingController.pay
+api -> api : Gọi invoiceAction(id, a, action)
+api -> svc : Gọi recordPayment(id, d, a, k)
+svc -> db : Gọi $transaction → payment.create, invoice.update
+alt CASH
+  svc -->> api : Trả VERIFIED, PAID
+  api -->> kong : Trả Kết quả thanh toán
+  kong -->> ui : Chuyển Kết quả thanh toán
+else MANUAL_BANK_TRANSFER
+  svc -->> api : Trả RECORDED, PAYMENT_PENDING_VERIFICATION
+  api -->> kong : Trả Kết quả chờ xác minh
+  kong -->> ui : Chuyển Kết quả chờ xác minh
+  manager -> mui : Xử lý chuyển khoản
+  alt verify
+    mui -> kong ++ : Gọi POST /api/billing/payments/:id/verify
+    kong -> api ++ : Chuyển POST /payments/:id/verify\nBillingController.verify
+    api -> svc ++ : Gọi decideTransfer(id, true, d, a, k)
+    svc -->> api -- : Trả VERIFIED, PAID
+    api -->> kong -- : Trả HTTP 201 Created · VERIFIED, PAID
+    kong -->> mui -- : Chuyển HTTP 201 Created · VERIFIED, PAID
+  else reject
+    mui -> kong ++ : Gọi POST /api/billing/payments/:id/reject
+    kong -> api ++ : Chuyển POST /payments/:id/reject\nBillingController.reject
+    api -> svc ++ : Gọi decideTransfer(id, false, d, a, k)
+    svc -->> api -- : Trả REJECTED, OUTSTANDING
+    api -->> kong -- : Trả HTTP 201 Created · REJECTED, OUTSTANDING
+    kong -->> mui -- : Chuyển HTTP 201 Created · REJECTED, OUTSTANDING
+  end
+end
+@enduml

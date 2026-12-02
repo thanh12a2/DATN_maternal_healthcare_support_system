@@ -1,0 +1,101 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/patient/migrations/20260830011000_patient_foundation/migration.sql
+' services/prisma/patient/migrations/20260830110500_nullable_audit_patient_id/migration.sql
+' services/prisma/patient/migrations/20260905152000_emergency_contact_priority/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 80
+skinparam ranksep 100
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "emergency_contacts" as patient__emergency_contacts #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} patient_id : uuid <<FK>> NOT NULL
+  {field} full_name : character varying(150) NOT NULL
+  {field} relationship : character varying(50) NOT NULL
+  {field} phone_number : character varying(16) NOT NULL
+  {field} is_primary : boolean NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+  {field} priority : integer NOT NULL
+}
+entity "idempotency_records" as patient__idempotency_records #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} actor_id : uuid NOT NULL
+  {field} operation : character varying(80) NOT NULL
+  {field} idempotency_key : uuid NOT NULL
+  {field} request_hash : character(64) NOT NULL
+  {field} patient_id : uuid NULL
+  {field} status : character varying(20) NOT NULL
+  {field} expires_at : timestamp(6) with time zone NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "patient_audit_logs" as patient__patient_audit_logs #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} event_type : character varying(50) NOT NULL
+  {field} actor_id : uuid NOT NULL
+  {field} actor_role : character varying(30) NOT NULL
+  {field} patient_id : uuid <<FK>> NULL
+  {field} changed_fields : text[] NOT NULL
+  {field} request_id : uuid NOT NULL
+  {field} metadata : jsonb NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "patients" as patient__patients #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} auth_account_id : uuid <<UK>> NULL
+  {field} full_name : character varying(150) NOT NULL
+  {field} normalized_full_name : character varying(150) NOT NULL
+  {field} date_of_birth : date NOT NULL
+  {field} phone_number : character varying(16) NOT NULL
+  {field} national_id_ciphertext : text NULL
+  {field} national_id_lookup_hash : character(64) <<UK>> NULL
+  {field} address : character varying(500) NULL
+  {field} version : integer NOT NULL
+  {field} created_by_account_id : uuid NOT NULL
+  {field} updated_by_account_id : uuid NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+
+patient__patients ||--o{ patient__emergency_contacts : patient_id
+patient__patients |o--o{ patient__patient_audit_logs : patient_id
+
+package "auth" {
+  entity "accounts" as auth__accounts #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+patient__idempotency_records ..> patient__patients : patient_id → id
+' services/apps/patient-service/src/patients/patients.service.ts:328
+patient__patients ..> auth__accounts : auth_account_id → id
+' services/apps/patient-service/src/patients/patients.service.ts:60
+' services/apps/auth-service/src/accounts/accounts.repository.ts:48
+' services/apps/auth-service/src/tokens/access-token.service.ts:38
+' services/apps/patient-service/src/auth/jwt-verifier.service.ts:57
+
+@enduml

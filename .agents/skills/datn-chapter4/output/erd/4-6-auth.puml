@@ -1,0 +1,125 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/migrations/20260824142300_auth_foundation/migration.sql
+' services/prisma/migrations/20260825130300_add_auth_sessions/migration.sql
+' services/prisma/migrations/20260906195500_add_password_reset_tokens/migration.sql
+' services/prisma/migrations/20261022110000_add_clinic_manager_role/migration.sql
+' services/prisma/migrations/20261022110001_seed_clinic_manager_role/migration.sql
+' services/prisma/migrations/20261109170000_email_verification/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 180
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "account_roles" as auth__account_roles #header:326896 {
+  {field} account_id : uuid <<PK, FK>> NOT NULL
+  {field} role_id : uuid <<PK, FK>> NOT NULL
+}
+entity "accounts" as auth__accounts #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} email : character varying(255) <<UK>> NOT NULL
+  {field} status : "AccountStatus" NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+  {field} last_login_at : timestamp(6) with time zone NULL
+  {field} email_verified_at : timestamp(6) with time zone NULL
+  {field} verified_email : character varying(255) NULL
+}
+entity "auth_sessions" as auth__auth_sessions #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} account_id : uuid <<FK>> NOT NULL
+  {field} refresh_token_hash : text <<UK>> NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} expires_at : timestamp(6) with time zone NOT NULL
+  {field} last_used_at : timestamp(6) with time zone NULL
+  {field} revoked_at : timestamp(6) with time zone NULL
+  {field} revoked_reason : text NULL
+}
+entity "credentials" as auth__credentials #header:326896 {
+  {field} account_id : uuid <<PK, FK>> NOT NULL
+  {field} password_hash : text NOT NULL
+  {field} password_updated_at : timestamp(6) with time zone NOT NULL
+  {field} failed_login_count : integer NOT NULL
+  {field} locked_until : timestamp(6) with time zone NULL
+}
+entity "email_verification_tokens" as auth__email_verification_tokens #header:326896 {
+  {field} account_id : uuid <<PK, FK>> NOT NULL
+  {field} token_hash : character(64) <<UK>> NOT NULL
+  {field} email : character varying(255) NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} expires_at : timestamp(6) with time zone NOT NULL
+}
+entity "password_reset_tokens" as auth__password_reset_tokens #header:326896 {
+  {field} account_id : uuid <<PK, FK>> NOT NULL
+  {field} token_hash : text <<UK>> NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} expires_at : timestamp(6) with time zone NOT NULL
+}
+entity "roles" as auth__roles #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} code : "AuthRoleCode" <<UK>> NOT NULL
+  {field} description : text NULL
+}
+
+auth__accounts ||--o{ auth__account_roles : account_id
+auth__roles ||--o{ auth__account_roles : role_id
+auth__accounts ||--o{ auth__auth_sessions : account_id
+auth__accounts ||--o| auth__credentials : account_id
+auth__accounts ||--o| auth__email_verification_tokens : account_id
+auth__accounts ||--o| auth__password_reset_tokens : account_id
+
+package "doctor" {
+  entity "doctors" as doctor__doctors #header:326896 {
+    {field} account_id : uuid NOT NULL
+  }
+}
+package "notification" {
+  entity "notifications" as notification__notifications #header:326896 {
+    {field} recipient_account_id : uuid NOT NULL
+  }
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} auth_account_id : uuid NULL
+  }
+}
+
+patient__patients ..> auth__accounts : auth_account_id → id
+' services/apps/patient-service/src/patients/patients.service.ts:60
+' services/apps/auth-service/src/accounts/accounts.repository.ts:48
+' services/apps/auth-service/src/tokens/access-token.service.ts:38
+' services/apps/patient-service/src/auth/jwt-verifier.service.ts:57
+doctor__doctors ..> auth__accounts : account_id → id
+' services/apps/doctor-service/src/doctors/doctor.service.ts:226
+' services/apps/doctor-service/src/doctors/doctor.service.ts:546
+' services/apps/doctor-service/src/doctors/doctor.service.ts:254
+notification__notifications ..> auth__accounts : recipient_account_id → id
+' services/apps/patient-service/src/patients/patients.service.ts:141
+' services/apps/notification-service/src/notification.service.ts:183
+' services/apps/notification-service/src/notification.service.ts:247
+
+@enduml

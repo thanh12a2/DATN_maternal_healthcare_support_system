@@ -1,0 +1,90 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/billing/migrations/20261003223000_billing_foundation/migration.sql
+' services/prisma/billing/migrations/20261103000000_notification_relay_start/migration.sql
+' services/prisma/billing/migrations/20261104120000_vnpay_payment_attempts/migration.sql
+' services/prisma/billing/migrations/20261104130000_vnpay_ipn_settlement/migration.sql
+' services/prisma/billing/migrations/20261107150000_payment_review_claim/migration.sql
+' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+title Tín hiệu tiếp đón sau cập nhật thanh toán
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "invoices" as billing__invoices #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} invoice_number : character varying(24) <<UK>> NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} appointment_id : uuid NOT NULL
+  {field} encounter_id : uuid NULL
+  {field} type : "InvoiceType" NOT NULL
+  {field} status : "InvoiceStatus" NOT NULL
+  {field} currency : character(3) NOT NULL
+  {field} subtotal_minor : bigint NOT NULL
+  {field} total_minor : bigint NOT NULL
+  {field} paid_minor : bigint NOT NULL
+  {field} balance_minor : bigint NOT NULL
+  {field} source_version : bigint NOT NULL
+  {field} due_at : timestamp(6) with time zone NULL
+  {field} paid_at : timestamp(6) with time zone NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+
+entity "payments" as billing__payments #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} invoice_id : uuid <<FK, UK>> NOT NULL
+  {field} method : "PaymentMethod" NOT NULL
+  {field} status : "PaymentStatus" NOT NULL
+  {field} amount_minor : bigint NOT NULL
+  {field} currency : character(3) NOT NULL
+  {field} received_at : timestamp(6) with time zone NOT NULL
+  {field} verified_at : timestamp(6) with time zone NULL
+  {field} reference : character varying(100) <<UK>> NULL
+  {field} recorded_by : uuid NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} claimed_by_account_id : uuid NULL
+  {field} claim_expires_at : timestamp(6) with time zone NULL
+}
+entity "reception_work_signal_outbox" as billing__reception_work_signal_outbox #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} category : character varying(20) NOT NULL
+  {field} occurred_at : timestamp with time zone NOT NULL
+  {field} available_at : timestamp with time zone NOT NULL
+}
+
+billing__invoices ..> billing__reception_work_signal_outbox : trigger / invoices
+' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql:20
+' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql:10
+billing__payments ..> billing__reception_work_signal_outbox : trigger / payments
+' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql:19
+' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql:10
+
+@enduml

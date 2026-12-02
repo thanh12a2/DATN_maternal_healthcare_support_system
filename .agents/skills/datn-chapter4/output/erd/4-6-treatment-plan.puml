@@ -1,0 +1,120 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/treatment-plan/migrations/20261003234000_foundation/migration.sql
+' services/prisma/treatment-plan/migrations/20261110220000_add_treatment_plan_templates/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 210
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "treatment_plan_items" as treatment_plan__treatment_plan_items #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} plan_id : uuid <<FK>> NOT NULL
+  {field} type : character varying(50) NOT NULL
+  {field} title : character varying(200) NOT NULL
+  {field} description : character varying(2000) NOT NULL
+  {field} due_at : timestamp(6) with time zone NULL
+  {field} status : "TreatmentPlanItemStatus" NOT NULL
+  {field} sort_order : integer NOT NULL
+  {field} completed_at : timestamp(6) with time zone NULL
+}
+entity "treatment_plan_templates" as treatment_plan__treatment_plan_templates #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} category : character varying(50) NOT NULL
+  {field} title : character varying(200) NOT NULL
+  {field} content : character varying(2000) NOT NULL
+  {field} sort_order : integer NOT NULL
+  {field} is_active : boolean NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+entity "treatment_plan_versions" as treatment_plan__treatment_plan_versions #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} plan_id : uuid <<FK>> NOT NULL
+  {field} version : integer NOT NULL
+  {field} snapshot : jsonb NOT NULL
+  {field} changed_by : uuid NOT NULL
+  {field} change_reason : character varying(500) NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "treatment_plans" as treatment_plan__treatment_plans #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} pregnancy_episode_id : uuid NULL
+  {field} source_encounter_id : uuid NOT NULL
+  {field} author_doctor_id : uuid NOT NULL
+  {field} status : "TreatmentPlanStatus" NOT NULL
+  {field} title : character varying(200) NOT NULL
+  {field} summary : character varying(4000) NOT NULL
+  {field} effective_from : date NOT NULL
+  {field} effective_to : date NULL
+  {field} version : integer NOT NULL
+  {field} activated_at : timestamp(6) with time zone NULL
+  {field} completed_at : timestamp(6) with time zone NULL
+  {field} cancelled_at : timestamp(6) with time zone NULL
+  {field} cancel_reason : character varying(500) NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+
+treatment_plan__treatment_plans ||--o{ treatment_plan__treatment_plan_items : plan_id
+treatment_plan__treatment_plans ||--o{ treatment_plan__treatment_plan_versions : plan_id
+
+package "doctor" {
+  entity "doctors" as doctor__doctors #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "medical-record" {
+  entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+treatment_plan__treatment_plans ..> medical_record__clinical_encounters : source_encounter_id → id
+' services/apps/treatment-plan-service/src/treatment.controller.ts:37
+' services/apps/treatment-plan-service/src/treatment.service.ts:97
+treatment_plan__treatment_plan_templates ..> treatment_plan__treatment_plan_items : title → title / content → description
+' frontend/src/modules/doctor/components/DoctorClinicalOrders.tsx:358
+' frontend/src/modules/doctor/components/DoctorClinicalOrders.tsx:359
+' services/apps/treatment-plan-service/src/treatment.service.ts:107
+treatment_plan__treatment_plans ..> patient__patients : patient_id → id
+' services/apps/treatment-plan-service/src/treatment.controller.ts:76
+' services/apps/treatment-plan-service/src/treatment.service.ts:95
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:33
+treatment_plan__treatment_plans ..> doctor__doctors : author_doctor_id → id
+' services/apps/treatment-plan-service/src/treatment.controller.ts:70
+' services/apps/treatment-plan-service/src/treatment.service.ts:98
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:83
+' services/apps/doctor-service/src/doctors/doctor.service.ts:323
+
+@enduml

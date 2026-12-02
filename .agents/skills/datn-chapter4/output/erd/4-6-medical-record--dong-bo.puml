@@ -1,0 +1,85 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/medical-record/migrations/20261003230000_foundation/migration.sql
+' services/prisma/medical-record/migrations/20261029010000_encounter_appointment_sync/migration.sql
+' services/prisma/medical-record/migrations/20261109190000_clinical_email_relay/migration.sql
+' services/prisma/medical-record/migrations/20261109200000_clinical_file_upload_lock/migration.sql
+' services/prisma/medical-record/migrations/20261110220000_add_vital_height/migration.sql
+' services/prisma/medical-record/migrations/20261129180000_encounter_preterm_assessments/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+title Đồng bộ với lịch hẹn
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} appointment_id : uuid <<UK>> NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} pregnancy_episode_id : uuid <<FK>> NULL
+  {field} primary_doctor_id : uuid NOT NULL
+  {field} state : "EncounterState" NOT NULL
+  {field} chief_complaint : character varying(2000) NULL
+  {field} clinical_summary : character varying(10000) NULL
+  {field} started_at : timestamp(6) with time zone NULL
+  {field} review_ready_at : timestamp(6) with time zone NULL
+  {field} finalized_at : timestamp(6) with time zone NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+
+entity "encounter_appointment_sync" as medical_record__encounter_appointment_sync #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} encounter_id : uuid <<FK>> NOT NULL
+  {field} appointment_id : uuid NOT NULL
+  {field} encounter_version : integer NOT NULL
+  {field} action : character varying(20) NOT NULL
+  {field} status : character varying(20) NOT NULL
+  {field} attempts : integer NOT NULL
+  {field} next_attempt_at : timestamp(6) with time zone NOT NULL
+  {field} last_error : character varying(100) NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} completed_at : timestamp(6) with time zone NULL
+}
+
+medical_record__clinical_encounters ||--o{ medical_record__encounter_appointment_sync : encounter_id
+
+package "appointment" {
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+medical_record__clinical_encounters ..> appointment__appointments : appointment_id → id
+' services/apps/medical-record-service/src/medical/medical.service.ts:83
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:177
+medical_record__encounter_appointment_sync ..> appointment__appointments : appointment_id → id
+' services/apps/medical-record-service/src/medical/medical.service.ts:1105
+' services/apps/medical-record-service/src/medical/doctor-identity.gateway.ts:112
+
+@enduml

@@ -1,0 +1,110 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/doctor/migrations/20260901090000_doctor_foundation/migration.sql
+' services/prisma/doctor/migrations/20261003220000_add_consultation_rank/migration.sql
+' services/prisma/doctor/migrations/20261028223000_add_clinic_rooms/migration.sql
+' services/prisma/doctor/migrations/20261030220000_add_specialty_slug/migration.sql
+' services/prisma/doctor/migrations/20261030230000_add_specialty_overview/migration.sql
+' services/prisma/doctor/migrations/20261101220000_add_consultation_ranks_table/migration.sql
+' services/prisma/doctor/migrations/20261121160000_doctor_photo_storage/migration.sql
+' services/prisma/doctor/migrations/20261122090000_doctor_soft_delete/migration.sql
+' services/prisma/doctor/migrations/20261124090000_doctor_leave_requests/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+title Yêu cầu nghỉ và các ca liên quan
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 180
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "doctor_availabilities" as doctor__doctor_availabilities #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} doctor_id : uuid <<FK>> NOT NULL
+  {field} type : "AvailabilityType" NOT NULL
+  {field} start_at : timestamp(6) with time zone NOT NULL
+  {field} end_at : timestamp(6) with time zone NOT NULL
+  {field} reason_code : "AvailabilityReasonCode" NOT NULL
+  {field} note : character varying(500) NULL
+  {field} status : "AvailabilityStatus" NOT NULL
+  {field} created_by : uuid NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+  {field} room_id : uuid <<FK>> NULL
+}
+entity "doctor_leave_requests" as doctor__doctor_leave_requests #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} doctor_id : uuid <<FK>> NOT NULL
+  {field} schedule_id : uuid <<FK>> NOT NULL
+  {field} work_date : date NOT NULL
+  {field} start_at : timestamp(6) with time zone NOT NULL
+  {field} end_at : timestamp(6) with time zone NOT NULL
+  {field} reason_code : "AvailabilityReasonCode" NOT NULL
+  {field} note : character varying(500) NULL
+  {field} status : "LeaveRequestStatus" NOT NULL
+  {field} version : integer NOT NULL
+  {field} availability_id : uuid <<FK, UK>> NULL
+  {field} reviewed_by : uuid NULL
+  {field} reviewed_at : timestamp(6) with time zone NULL
+  {field} review_reason : character varying(500) NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+
+entity "doctor_schedules" as doctor__doctor_schedules #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} doctor_id : uuid <<FK>> NOT NULL
+  {field} day_of_week : smallint NOT NULL
+  {field} start_time : character varying(8) NOT NULL
+  {field} end_time : character varying(8) NOT NULL
+  {field} slot_duration_minutes : integer NOT NULL
+  {field} effective_from : date NOT NULL
+  {field} effective_to : date NULL
+  {field} timezone : character varying(64) NOT NULL
+  {field} department_id : uuid NULL
+  {field} room_id : uuid <<FK>> NULL
+  {field} status : "ScheduleStatus" NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+
+entity "doctors" as doctor__doctors #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} account_id : uuid <<UK>> NOT NULL
+  {field} license_number : character varying(50) <<UK>> NOT NULL
+  {field} status : "DoctorStatus" NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+  {field} consultation_rank : "DoctorConsultationRank" <<FK>> NOT NULL
+  {field} deleted_at : timestamp(6) with time zone NULL
+}
+
+doctor__doctor_availabilities |o--o| doctor__doctor_leave_requests : availability_id
+doctor__doctors ||--o{ doctor__doctor_leave_requests : doctor_id
+doctor__doctor_schedules ||--o{ doctor__doctor_leave_requests : schedule_id
+
+@enduml

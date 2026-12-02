@@ -1,0 +1,139 @@
+' Revision 9057d4d | services/prisma/medical-record/schema.prisma
+' ClinicalEncounter: services/prisma/medical-record/schema.prisma:52 -> clinical_encounters
+' EncounterPretermAssessment: services/prisma/medical-record/schema.prisma:83 -> encounter_preterm_assessments
+' EncounterAppointmentSync: services/prisma/medical-record/schema.prisma:97 -> encounter_appointment_sync
+' EncounterAssignment: services/prisma/medical-record/schema.prisma:116 -> encounter_assignments
+' PregnancyEpisode: services/prisma/medical-record/schema.prisma:131 -> pregnancy_episodes
+' VitalSign: services/prisma/medical-record/schema.prisma:147 -> vital_signs
+' ClinicalNote: services/prisma/medical-record/schema.prisma:164 -> clinical_notes
+' Diagnosis: services/prisma/medical-record/schema.prisma:176 -> diagnoses
+' ClinicalServiceOrder: services/prisma/medical-record/schema.prisma:189 -> clinical_service_orders
+' ExternalClinicalReference: services/prisma/medical-record/schema.prisma:209 -> external_clinical_references
+' EncounterAmendment: services/prisma/medical-record/schema.prisma:222 -> encounter_amendments
+' MedicalAudit: services/prisma/medical-record/schema.prisma:249 -> medical_audit
+' MedicalOutbox: services/prisma/medical-record/schema.prisma:261 -> medical_outbox
+' ClinicalFileUploadLock: services/prisma/medical-record/schema.prisma:275 -> clinical_file_upload_locks
+@startuml
+title Đồng bộ lịch hẹn và kiểm tra phân công
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 210
+left to right direction
+
+class "ClinicalEncounter" as medical_record__ClinicalEncounter {
+  id : String
+  appointmentId : String
+  patientId : String
+  pregnancyEpisodeId : String?
+  primaryDoctorId : String
+  state : EncounterState
+  chiefComplaint : String?
+  clinicalSummary : String?
+  startedAt : DateTime?
+  reviewReadyAt : DateTime?
+  finalizedAt : DateTime?
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  pregnancyEpisode : PregnancyEpisode?
+  assignments : EncounterAssignment[]
+  vitalSigns : VitalSign[]
+  notes : ClinicalNote[]
+  diagnoses : Diagnosis[]
+  orders : ClinicalServiceOrder[]
+  externalReferences : ExternalClinicalReference[]
+  amendments : EncounterAmendment[]
+  appointmentSyncJobs : EncounterAppointmentSync[]
+  pretermAssessments : EncounterPretermAssessment[]
+}
+class "EncounterPretermAssessment" as medical_record__EncounterPretermAssessment {
+  id : String
+  encounterId : String
+  doctorId : String
+  serviceId : String
+  inputValues : Json
+  prediction : Json
+  patientReport : Json
+  createdAt : DateTime
+  encounter : ClinicalEncounter
+}
+class "EncounterAppointmentSync" as medical_record__EncounterAppointmentSync {
+  id : String
+  encounterId : String
+  appointmentId : String
+  encounterVersion : Int
+  action : String
+  status : String
+  attempts : Int
+  nextAttemptAt : DateTime
+  lastError : String?
+  createdAt : DateTime
+  completedAt : DateTime?
+  encounter : ClinicalEncounter
+}
+
+medical_record__ClinicalEncounter "1" -- "0..*" medical_record__EncounterAppointmentSync : appointmentSyncJobs / encounter
+medical_record__ClinicalEncounter "1" -- "0..*" medical_record__EncounterPretermAssessment : pretermAssessments / encounter
+
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    id : String
+  }
+}
+package "catalog" {
+  class "MedicalService" as catalog__MedicalService {
+    id : String
+  }
+}
+package "doctor" {
+  class "Doctor" as doctor__Doctor {
+    id : String
+  }
+}
+package "patient" {
+  class "Patient" as patient__Patient {
+    id : String
+  }
+}
+
+medical_record__ClinicalEncounter ..> appointment__Appointment : appointmentId → id
+' services/apps/medical-record-service/src/medical/medical.service.ts:83
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:177
+medical_record__EncounterAppointmentSync ..> appointment__Appointment : appointmentId → id
+' services/apps/medical-record-service/src/medical/medical.service.ts:1105
+' services/apps/medical-record-service/src/medical/doctor-identity.gateway.ts:112
+medical_record__ClinicalEncounter ..> doctor__Doctor : primaryDoctorId → id
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:182
+' services/apps/medical-record-service/src/medical/medical.service.ts:91
+medical_record__EncounterPretermAssessment ..> catalog__MedicalService : serviceId → id
+' services/apps/medical-record-service/src/medical/encounter-preterm.gateway.ts:48
+' services/apps/medical-record-service/src/medical/encounter-preterm.service.ts:131
+medical_record__EncounterPretermAssessment ..> doctor__Doctor : doctorId → id
+' services/apps/medical-record-service/src/medical/doctor-identity.gateway.ts:43
+' services/apps/medical-record-service/src/medical/encounter-preterm.service.ts:94
+medical_record__ClinicalEncounter ..> patient__Patient : patientId → id
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:181
+' services/apps/medical-record-service/src/medical/medical.service.ts:83
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

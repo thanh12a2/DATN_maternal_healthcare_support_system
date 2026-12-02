@@ -1,0 +1,125 @@
+' Revision 9057d4d | services/prisma/doctor/schema.prisma
+' ConsultationRank: services/prisma/doctor/schema.prisma:61 -> consultation_ranks
+' ClinicRoom: services/prisma/doctor/schema.prisma:75 -> clinic_rooms
+' Doctor: services/prisma/doctor/schema.prisma:88 -> doctors
+' DoctorProfile: services/prisma/doctor/schema.prisma:111 -> doctor_profiles
+' Specialty: services/prisma/doctor/schema.prisma:125 -> specialties
+' DoctorSpecialty: services/prisma/doctor/schema.prisma:138 -> doctor_specialties
+' DoctorSchedule: services/prisma/doctor/schema.prisma:149 -> doctor_schedules
+' DoctorAvailability: services/prisma/doctor/schema.prisma:172 -> doctor_availabilities
+' DoctorLeaveRequest: services/prisma/doctor/schema.prisma:192 -> doctor_leave_requests
+' AuditRecord: services/prisma/doctor/schema.prisma:230 -> audit_records
+' OutboxEvent: services/prisma/doctor/schema.prisma:244 -> outbox_events
+@startuml
+title Yêu cầu nghỉ và các ca liên quan
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+
+class "Doctor" as doctor__Doctor {
+  id : String
+  accountId : String
+  licenseNumber : String
+  consultationRank : DoctorConsultationRank
+  status : DoctorStatus
+  version : Int
+  deletedAt : DateTime?
+  createdAt : DateTime
+  updatedAt : DateTime
+  profile : DoctorProfile?
+  rank : ConsultationRank?
+  specialties : DoctorSpecialty[]
+  schedules : DoctorSchedule[]
+  availabilities : DoctorAvailability[]
+  leaveRequests : DoctorLeaveRequest[]
+  audits : AuditRecord[]
+  outboxEvents : OutboxEvent[]
+}
+
+class "DoctorSchedule" as doctor__DoctorSchedule {
+  id : String
+  doctorId : String
+  dayOfWeek : Int
+  startTime : String
+  endTime : String
+  slotDurationMinutes : Int
+  effectiveFrom : DateTime
+  effectiveTo : DateTime?
+  timezone : String
+  departmentId : String?
+  roomId : String?
+  status : ScheduleStatus
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  doctor : Doctor
+  room : ClinicRoom?
+  leaveRequests : DoctorLeaveRequest[]
+}
+class "DoctorAvailability" as doctor__DoctorAvailability {
+  id : String
+  doctorId : String
+  type : AvailabilityType
+  startAt : DateTime
+  endAt : DateTime
+  reasonCode : AvailabilityReasonCode
+  note : String?
+  roomId : String?
+  status : AvailabilityStatus
+  createdBy : String
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  doctor : Doctor
+  room : ClinicRoom?
+  leaveRequest : DoctorLeaveRequest?
+}
+class "DoctorLeaveRequest" as doctor__DoctorLeaveRequest {
+  id : String
+  doctorId : String
+  scheduleId : String
+  workDate : DateTime
+  startAt : DateTime
+  endAt : DateTime
+  reasonCode : AvailabilityReasonCode
+  note : String?
+  status : LeaveRequestStatus
+  version : Int
+  availabilityId : String?
+  reviewedBy : String?
+  reviewedAt : DateTime?
+  reviewReason : String?
+  createdAt : DateTime
+  updatedAt : DateTime
+  doctor : Doctor
+  schedule : DoctorSchedule
+  availability : DoctorAvailability?
+}
+
+doctor__Doctor "1" -- "0..*" doctor__DoctorLeaveRequest : leaveRequests / doctor
+doctor__DoctorSchedule "1" -- "0..*" doctor__DoctorLeaveRequest : leaveRequests / schedule
+doctor__DoctorAvailability "0..1" -- "0..1" doctor__DoctorLeaveRequest : leaveRequest / availability
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

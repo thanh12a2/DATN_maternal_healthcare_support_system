@@ -1,0 +1,95 @@
+' UC-11 | Xác minh callback VNPAY và đối soát hóa đơn
+' Revision 9057d4d
+' services/apps/billing-service/src/billing/vnpay-ipn.service.ts
+' services/apps/billing-service/src/billing/billing.controller.ts
+' services/apps/billing-service/src/billing/vnpay-gateway.service.ts
+' frontend/src/services/vnpayReturn.ts
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 230
+
+control BillingController as api
+control VnpayIpnService as svc
+control VnpayGatewayService as vnp
+entity BillingPrismaService as db
+
+autonumber "0:"
+api -> svc ++ : Gọi handle(q)
+svc -> vnp : Gọi callbackFields(query)
+alt !fields
+  svc -->> api : Trả 99 Invalid request
+else Sai chữ ký hoặc merchant
+  svc -> vnp : Gọi verifyCallbackSignature(fields), merchantCode()
+  svc -->> api : Trả 97 Invalid signature
+else vnp_Amount sai định dạng
+  svc -->> api : Trả 04 Invalid amount
+else Thiếu vnp_ResponseCode hoặc vnp_TransactionStatus
+  svc -->> api : Trả 99 Missing transaction result
+else Dữ liệu hợp lệ
+  group $transaction
+    svc -> db : Gọi paymentAttempt.findUnique(txnRef: fields.vnp_TxnRef)
+    opt Có initial
+      svc -> db : Gọi SELECT invoices.id FOR UPDATE theo initial.invoiceId
+      svc -> db : Gọi paymentAttempt.findUnique(id: initial.id)
+    end
+    alt Không tìm thấy attempt
+      svc -->> api : Trả 01 Order not found
+    else callbackAmount !== attempt.amountMinor * 100n
+      svc -->> api : Trả 04 Invalid amount
+    else attempt.status === SUCCEEDED
+      svc -->> api : Trả 02 Order already confirmed
+    else attempt.status === RECONCILIATION_REQUIRED
+      svc -->> api : Trả 00 Result recorded for reconciliation
+    else !isSuccess
+      svc -> db : Gọi paymentAttempt.update (nếu PENDING hoặc EXPIRED cần review)
+      note right of db : RECONCILIATION_REQUIRED / CANCELLED / FAILED theo mã callback
+      svc -->> api : Trả reply theo kết quả ghi nhận
+    else Callback thành công
+      svc -> db : Gọi invoice.findUnique(include: { payment: true })
+      alt !canSettle
+        svc -> db : Gọi paymentAttempt.update(RECONCILIATION_REQUIRED)
+        svc -> db : Gọi billingAuditLog.create + billingOutboxEvent.create
+        svc -->> api : Trả 00 Result recorded for reconciliation
+      else Hóa đơn được phép tất toán
+        svc -> db : Gọi payment.create(VNPAY, VERIFIED)
+        svc -> db : Gọi invoice.update(PAID, balanceMinor: 0n)
+        svc -> db : Gọi paymentAttempt.update(SUCCEEDED)
+        svc -> db : Gọi paymentAttempt.updateMany(PENDING khác → EXPIRED, OTHER_PAID)
+        svc -->> api : Trả 00 Confirm Success
+      end
+    end
+  end
+end
+deactivate svc
+@enduml

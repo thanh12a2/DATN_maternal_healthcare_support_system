@@ -1,0 +1,72 @@
+' UC-27 | 4.5.27 | Quản trị viên tra cứu nhật ký hoạt động
+' Reviewed revision 9057d4d
+' frontend/src/modules/admin/pages/AdminAuditLogsPage.tsx
+' frontend/src/services/adminAuditHealth.ts
+' services/apps/audit-log-service/src/audit.controller.ts
+' services/apps/audit-log-service/src/audit.service.ts
+' services/apps/audit-log-service/src/database/prisma.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "ADMIN" as u
+boundary AdminAuditLogsPage as ui
+participant kong as kong
+control AuditController as api
+control AuditService as svc
+entity AppPrismaService as db
+
+autonumber "0:"
+u -> ui : Lọc nhật ký
+ui -> kong : Gọi GET /api/audit-logs · page, pageSize, fromDate, toDate
+kong -> api : Chuyển GET /\nAuditController.listRest
+alt auth.role === ADMIN
+  api -> svc : Gọi listRest(query)
+  alt q.page và q.pageSize và ngày hợp lệ
+    svc -> db ++ : Gọi $transaction([auditEntry.count, auditEntry.findMany])
+    db -->> svc -- : Trả [total, rows]
+    svc -->> api : Trả { items, total, page, pageSize, totalPages }
+    api -->> kong : Trả HTTP 200 OK\n{ items, total, page, pageSize, totalPages }
+    kong -->> ui : Chuyển HTTP 200 OK\n{ items, total, page, pageSize, totalPages }
+  else Tham số sai
+    svc -->> api : Trả INVALID_PAGINATION hoặc INVALID_DATE
+    api -->> kong : Trả HTTP 400 Bad Request · INVALID_PAGINATION / INVALID_DATE
+    kong -->> ui : Chuyển HTTP 400 Bad Request · INVALID_PAGINATION / INVALID_DATE
+  end
+else auth.role !== ADMIN
+  api -->> kong : Trả HTTP 403 Forbidden · ADMIN_REQUIRED
+  kong -->> ui : Chuyển HTTP 403 Forbidden · ADMIN_REQUIRED
+end
+@enduml

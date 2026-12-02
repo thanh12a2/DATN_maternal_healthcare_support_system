@@ -1,0 +1,74 @@
+' UC-04 | 4.5.4 | Khách tra cứu dịch vụ và bác sĩ
+' Reviewed revision 9057d4d
+' frontend/src/services/catalog.ts
+' frontend/src/services/doctor.ts
+' services/apps/service-catalog-service/src/catalog/catalog-public.controller.ts
+' services/apps/doctor-service/src/doctors/doctor.controller.ts
+' frontend/src/modules/patient/pages/PatientServiceCatalogPage.tsx
+' frontend/src/modules/patient/pages/PatientDoctorCatalogPage.tsx
+' services/apps/service-catalog-service/src/catalog/catalog.service.ts
+' services/apps/doctor-service/src/doctors/doctor.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "Khách truy cập" as u
+boundary PatientServiceCatalogPage as ui
+boundary PatientDoctorCatalogPage as dui
+participant kong as kong
+control CatalogPublicController as api
+control CatalogService as svc
+control DoctorController as dapi
+control DoctorDomainService as doc
+
+autonumber "0:"
+alt PatientServiceCatalogPage
+  u -> ui : Mở danh mục dịch vụ
+  ui -> kong ++ : Gọi GET /api/catalog/services
+  kong -> api ++ : Chuyển GET /services\nCatalogPublicController.listServices
+  api -> svc ++ : Gọi listPublicServices(query)
+  svc -->> api -- : Trả Kết quả dịch vụ
+  api -->> kong -- : Trả HTTP 200 OK · Danh sách dịch vụ
+  kong -->> ui -- : Chuyển HTTP 200 OK · Danh sách dịch vụ
+else PatientDoctorCatalogPage
+  u -> dui : Mở danh mục bác sĩ
+  dui -> kong ++ : Gọi GET /api/doctors
+  kong -> dapi ++ : Chuyển GET /doctors\nDoctorController.list
+  dapi -> doc ++ : Gọi listDoctors(query, req.identity)
+  doc -->> dapi -- : Trả Kết quả bác sĩ
+  dapi -->> kong -- : Trả HTTP 200 OK · Danh sách bác sĩ
+  kong -->> dui -- : Chuyển HTTP 200 OK · Danh sách bác sĩ
+end
+@enduml

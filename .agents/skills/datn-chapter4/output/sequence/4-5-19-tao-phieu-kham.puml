@@ -1,0 +1,72 @@
+' UC-19 | 4.5.19 | Bác sĩ tạo phiếu khám PDF
+' Reviewed revision 9057d4d
+' frontend/src/modules/doctor/components/DoctorConsultationDetail.tsx
+' frontend/src/services/clinicalReport.ts
+' services/apps/document-service/src/document.controller.ts
+' services/apps/document-service/src/medical-report-pdf.service.ts
+' services/apps/document-service/src/document.service.ts
+' services/apps/document-service/src/database/prisma.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "DOCTOR" as u
+boundary DoctorConsultationDetail as ui
+participant kong as kong
+control DocumentController as api
+control DocumentService as svc
+control MedicalReportPdfService as pdf
+entity DocumentPrismaService as db
+
+autonumber "0:"
+u -> ui : Tạo phiếu khám
+ui -> kong : Gọi POST /api/documents/encounter-reports
+kong -> api : Chuyển POST /encounter-reports\nDocumentController.generateEncounterReport
+api -> svc : Gọi generateEncounterReportRest(b, auth)
+svc -> svc : Gọi clinicalAccess.encounterSummary / assertEncounter
+alt Dữ liệu ca hợp lệ
+  svc -> pdf ++ : Gọi generateReportPdf(data)
+  pdf -->> svc -- : Trả pdfBuffer
+  svc -> db : Gọi document.findFirst(...)
+  svc -> db : Gọi documentVersion.create(...) hoặc document.create(...)
+  svc -->> api : Trả { data: res, ...res }
+  api -->> kong : Trả HTTP 201 Created\nPhiếu khám { data: res, ...res }
+  kong -->> ui : Chuyển HTTP 201 Created\nPhiếu khám { data: res, ...res }
+else patientId không khớp
+  svc -->> api : Ném ForbiddenException · PATIENT_MISMATCH
+  api -->> kong : Trả HTTP 403 Forbidden · PATIENT_MISMATCH
+  kong -->> ui : Chuyển HTTP 403 Forbidden · PATIENT_MISMATCH
+end
+@enduml

@@ -1,0 +1,66 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Thông báo, sự kiện chờ và tài khoản
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 180
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "appointment" {
+  entity "appointment_outbox_events" as appointment__appointment_outbox_events #header:326896 {
+    {field} aggregate_id : uuid NOT NULL
+    {field} id : uuid <<PK>> NOT NULL
+  }
+
+}
+package "auth" {
+  entity "accounts" as auth__accounts #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "notification" {
+
+  entity "notification_pending_events" as notification__notification_pending_events #header:326896 {
+    {field} event_id : uuid <<PK>> NOT NULL
+  }
+  entity "notifications" as notification__notifications #header:326896 {
+    {field} source_event_id : uuid NOT NULL
+    {field} recipient_account_id : uuid NOT NULL
+  }
+}
+
+notification__notifications ..> notification__notification_pending_events : source_event_id → event_id
+' services/apps/notification-service/src/notification.service.ts:246
+appointment__appointment_outbox_events ..> notification__notification_pending_events : id → event_id
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:26
+' services/apps/notification-service/src/notification.service.ts:71
+' services/apps/notification-service/src/notification.service.ts:83
+notification__notifications ..> auth__accounts : recipient_account_id → id
+' services/apps/patient-service/src/patients/patients.service.ts:141
+' services/apps/notification-service/src/notification.service.ts:183
+' services/apps/notification-service/src/notification.service.ts:247
+
+@enduml

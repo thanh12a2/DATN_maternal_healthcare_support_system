@@ -1,0 +1,139 @@
+' Revision 9057d4d | services/prisma/catalog/schema.prisma
+' MedicalService: services/prisma/catalog/schema.prisma:48 -> medical_services
+' CatalogTag: services/prisma/catalog/schema.prisma:78 -> catalog_tags
+' MedicalServiceTag: services/prisma/catalog/schema.prisma:96 -> medical_service_tags
+' BasePrice: services/prisma/catalog/schema.prisma:109 -> base_prices
+' DoctorRankSurcharge: services/prisma/catalog/schema.prisma:127 -> doctor_rank_surcharges
+@startuml
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+
+class "MedicalService" as catalog__MedicalService {
+  id : String
+  code : String
+  slug : String
+  name : String
+  summary : String?
+  description : String?
+  kind : MedicalServiceKind
+  specialtyId : String?
+  thumbnailUrl : String?
+  durationMinutes : Int?
+  bookingEnabled : Boolean
+  pretermPredictionEnabled : Boolean
+  doctorRankSelectionPolicy : DoctorRankSelectionPolicy
+  content : Json?
+  status : CatalogStatus
+  version : Int
+  publishedAt : DateTime?
+  createdAt : DateTime
+  updatedAt : DateTime
+  tags : MedicalServiceTag[]
+  basePrices : BasePrice[]
+}
+class "CatalogTag" as catalog__CatalogTag {
+  id : String
+  code : String
+  slug : String
+  name : String
+  group : TagGroup
+  description : String?
+  status : CatalogStatus
+  sortOrder : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  services : MedicalServiceTag[]
+}
+class "MedicalServiceTag" as catalog__MedicalServiceTag {
+  medicalServiceId : String
+  tagId : String
+  createdAt : DateTime
+  medicalService : MedicalService
+  tag : CatalogTag
+}
+class "BasePrice" as catalog__BasePrice {
+  id : String
+  medicalServiceId : String
+  amountMinor : BigInt
+  currency : String
+  effectiveFrom : DateTime
+  effectiveTo : DateTime?
+  status : PriceStatus
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  medicalService : MedicalService
+}
+class "DoctorRankSurcharge" as catalog__DoctorRankSurcharge {
+  id : String
+  rankCode : String
+  amountMinor : BigInt
+  currency : String
+  effectiveFrom : DateTime
+  effectiveTo : DateTime?
+  status : PriceStatus
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+}
+
+catalog__MedicalService "1" -- "0..*" catalog__MedicalServiceTag : tags / medicalService
+catalog__MedicalService "1" -- "0..*" catalog__BasePrice : basePrices / medicalService
+catalog__CatalogTag "1" -- "0..*" catalog__MedicalServiceTag : services / tag
+
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    serviceId : String
+    rankSurchargePriceId : String?
+    basePriceId : String
+  }
+  class "SlotHold" as appointment__SlotHold {
+    serviceId : String
+  }
+}
+package "medical-record" {
+  class "EncounterPretermAssessment" as medical_record__EncounterPretermAssessment {
+    serviceId : String
+  }
+}
+
+appointment__Appointment ..> catalog__MedicalService : serviceId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:769
+' services/apps/appointment-service/src/appointments/dependency.gateway.ts:138
+catalog__DoctorRankSurcharge ..> appointment__Appointment : id → rankSurchargePriceId
+' services/apps/service-catalog-service/src/grpc/catalog-grpc.controller.ts:97
+' services/apps/appointment-service/src/appointments/appointment.service.ts:832
+catalog__BasePrice ..> appointment__Appointment : id → basePriceId
+' services/apps/service-catalog-service/src/grpc/catalog-grpc.controller.ts:96
+' services/apps/appointment-service/src/appointments/appointment.service.ts:830
+medical_record__EncounterPretermAssessment ..> catalog__MedicalService : serviceId → id
+' services/apps/medical-record-service/src/medical/encounter-preterm.gateway.ts:48
+' services/apps/medical-record-service/src/medical/encounter-preterm.service.ts:131
+appointment__SlotHold ..> catalog__MedicalService : serviceId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:480
+' services/apps/appointment-service/src/appointments/appointment.service.ts:699
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

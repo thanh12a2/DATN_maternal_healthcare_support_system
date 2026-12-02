@@ -1,0 +1,92 @@
+' UC-09 | Khóa xử lý, hồ sơ chờ thanh toán và phục hồi tiếp nhận
+' Revision 9057d4d
+' services/apps/receptionist-service/src/admission/admission.service.ts
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 230
+
+control AdmissionController as api
+control AdmissionService as svc
+entity PrismaService as db
+control AdmissionGrpcGateway as remote
+control AppointmentInternalService as appt
+control BillingInternalService as bill
+control QueueInternalService as queue
+
+autonumber "0:"
+api -> svc ++ : Gọi admit(caseId, auth)
+svc -> db : Gọi receptionCase.updateMany(caseId, workClaimedBy, workRunningToken: null)
+alt !acquired.count
+  svc -->> api : Ném ConflictException
+else Đã giữ lượt
+  svc -> db : Gọi admission.upsert(receptionCaseId: caseId)
+  svc -> svc : Gọi key(step) = admission.id + ':' + step
+  svc -> remote : Gọi getAppointment(..., key('appointment'))
+  remote -> appt : Gọi getAppointment
+  appt -->> remote : Trả appointment
+  remote -->> svc : Trả app
+  alt alreadyCheckedIn
+    svc -> remote : Gọi paymentCondition(admission.invoiceId, ..., key('payment'))
+    remote -> bill : Gọi getAdmissionPaymentCondition
+    bill -->> remote : Trả condition
+    remote -->> svc : Trả condition
+    alt PAID hoặc APPROVED_CREDIT
+      svc -> svc : Gọi step(CREATE_AUTHORITATIVE_QUEUE_TICKET, encounterId: app.encounterId)
+      svc -> remote : Gọi createQueue(..., app.encounterId, ..., key('queue'))
+      remote -> queue : Gọi createOrGetJourney
+      queue -->> remote : Trả journey, initialTicket
+      remote -->> svc : Trả queued
+      svc -> db : Gọi finish: receptionCase → ADMITTED; admission → COMPLETED
+    else Điều kiện thanh toán không đạt
+      svc -> svc : throw ConflictException('PAYMENT_NOT_CLEARED')
+    end
+  else Đường xử lý lần đầu
+    note right of svc : validateForAdmission và createOrGetBaseInvoice\nđược gọi trước paymentCondition
+    opt condition không phải PAID hoặc APPROVED_CREDIT
+      svc -> db : Gọi step(VERIFY_PAYMENT_OR_APPROVED_CREDIT, AWAITING_PAYMENT)
+      svc -> svc : Gọi return get(caseId)
+    end
+  end
+  opt catch và đã có admissionId
+    svc -> db : Gọi admission.updateMany(token và chủ khớp)\nFAILED_RETRYABLE, lastErrorCode, retryCount + 1
+    svc -> svc : throw error
+  end
+  group finally
+    svc -> db : Gọi receptionCase.updateMany({ id: caseId, workRunningToken: token })\nXóa workRunningToken và workRunningAt
+  end
+  svc -->> api : Trả get(caseId) hoặc lỗi
+end
+deactivate svc
+@enduml

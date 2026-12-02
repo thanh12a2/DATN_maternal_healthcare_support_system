@@ -1,0 +1,88 @@
+' UC-13 | 4.5.13 | Bác sĩ mở ca khám và ghi nhận lâm sàng
+' Reviewed revision 9057d4d
+' frontend/src/services/clinical.ts
+' services/apps/medical-record-service/src/medical/medical.controller.ts
+' services/apps/medical-record-service/src/medical/medical.service.ts
+' frontend/src/modules/doctor/components/DoctorClinicalDrawer.tsx
+' services/apps/medical-record-service/src/database/prisma.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "DOCTOR" as u
+boundary DoctorClinicalDrawer as ui
+participant kong as kong
+control MedicalController as api
+control MedicalDomainService as svc
+entity MedicalPrismaService as db
+
+autonumber "0:"
+u -> ui : Bắt đầu ca khám
+ui -> kong ++ : Gọi POST /api/medical-records/encounters/:id/start · expectedVersion
+kong -> api ++ : Chuyển POST /encounters/:id/start\nMedicalController.start
+api -> svc ++ : Gọi start(id, b.expectedVersion, a.userId, a.role)
+svc -> svc : Gọi access(id, actor, role), requireVersion(version)
+svc -> db : Chuyển ClinicalEncounter sang IN_PROGRESS
+svc -->> api -- : Trả { data }
+api -->> kong -- : Trả HTTP 201 Created · { data } IN_PROGRESS
+kong -->> ui -- : Chuyển HTTP 201 Created · { data } IN_PROGRESS
+ui -> kong ++ : Gọi POST /api/medical-records/encounters/:id/vital-signs\nChỉ số sinh hiệu, expectedVersion
+kong -> api ++ : Chuyển POST /encounters/:id/vital-signs\nMedicalController.vital
+api -> svc ++ : Gọi addVital(id, b, a.userId, a.role)
+svc -->> api -- : Trả sinh hiệu · { id, version }\ntrong data
+api -->> kong -- : Trả HTTP 201 Created · { data: { id, version } }
+kong -->> ui -- : Chuyển HTTP 201 Created · { data: { id, version } }
+ui -> kong ++ : Gọi POST /api/medical-records/encounters/:id/notes\ncontent, expectedVersion
+kong -> api ++ : Chuyển POST /encounters/:id/notes\nMedicalController.note
+api -> svc ++ : Gọi addNote(id, b, a.userId, a.role)
+alt Nội dung ghi chú hợp lệ
+  svc -->> api : Trả { data: { id, version } }
+  api -->> kong : Trả HTTP 201 Created · { data }
+  kong -->> ui : Chuyển HTTP 201 Created · { data }
+else Ghi chú trống hoặc quá dài
+  svc -->> api : Ném BadRequestException · INVALID_NOTE
+  api -->> kong : Trả HTTP 400 Bad Request · INVALID_NOTE
+  kong -->> ui : Chuyển HTTP 400 Bad Request · INVALID_NOTE
+end
+deactivate svc
+deactivate api
+deactivate kong
+ui -> kong ++ : Gọi POST /api/medical-records/encounters/:id/diagnoses\ncode, description, expectedVersion
+kong -> api ++ : Chuyển POST /encounters/:id/diagnoses\nMedicalController.diagnosis
+api -> svc ++ : Gọi addDiagnosis(id, b, a.userId, a.role)
+svc -->> api -- : Trả chẩn đoán · { data: { id, version } }
+api -->> kong -- : Trả HTTP 201 Created · { data: { id, version } }
+kong -->> ui -- : Chuyển HTTP 201 Created · { data: { id, version } }
+@enduml

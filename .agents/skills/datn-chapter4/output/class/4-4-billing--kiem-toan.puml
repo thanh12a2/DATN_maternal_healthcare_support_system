@@ -1,0 +1,154 @@
+' Revision 9057d4d | services/prisma/billing/schema.prisma
+' ReceptionWorkSignalOutbox: services/prisma/billing/schema.prisma:6 -> reception_work_signal_outbox
+' Invoice: services/prisma/billing/schema.prisma:57 -> invoices
+' InvoiceLine: services/prisma/billing/schema.prisma:85 -> invoice_lines
+' Payment: services/prisma/billing/schema.prisma:104 -> payments
+' PaymentAttempt: services/prisma/billing/schema.prisma:123 -> payment_attempts
+' CreditApproval: services/prisma/billing/schema.prisma:147 -> credit_approvals
+' BillingIdempotencyRecord: services/prisma/billing/schema.prisma:161 -> billing_idempotency_records
+' BillingAuditLog: services/prisma/billing/schema.prisma:173 -> billing_audit_logs
+' BillingOutboxEvent: services/prisma/billing/schema.prisma:184 -> billing_outbox_events
+@startuml
+title Chống lặp, audit và outbox
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 210
+left to right direction
+
+class "Invoice" as billing__Invoice {
+  id : String
+  invoiceNumber : String
+  patientId : String
+  appointmentId : String
+  encounterId : String?
+  type : InvoiceType
+  status : InvoiceStatus
+  currency : String
+  subtotalMinor : BigInt
+  totalMinor : BigInt
+  paidMinor : BigInt
+  balanceMinor : BigInt
+  sourceVersion : BigInt
+  dueAt : DateTime?
+  paidAt : DateTime?
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  lines : InvoiceLine[]
+  payment : Payment?
+  paymentAttempts : PaymentAttempt[]
+  credits : CreditApproval[]
+}
+
+class "Payment" as billing__Payment {
+  id : String
+  invoiceId : String
+  method : PaymentMethod
+  status : PaymentStatus
+  amountMinor : BigInt
+  currency : String
+  receivedAt : DateTime
+  verifiedAt : DateTime?
+  reference : String?
+  recordedBy : String
+  claimedByAccountId : String?
+  claimExpiresAt : DateTime?
+  version : Int
+  createdAt : DateTime
+  invoice : Invoice
+}
+class "PaymentAttempt" as billing__PaymentAttempt {
+  id : String
+  invoiceId : String
+  txnRef : String
+  amountMinor : BigInt
+  currency : String
+  status : PaymentAttemptStatus
+  returnPath : String?
+  gatewayTransactionNo : String?
+  bankTransactionNo : String?
+  responseCode : String?
+  createdBy : String
+  expiresAt : DateTime
+  completedAt : DateTime?
+  createdAt : DateTime
+  updatedAt : DateTime
+  invoice : Invoice
+}
+
+class "BillingIdempotencyRecord" as billing__BillingIdempotencyRecord {
+  id : String
+  scope : String
+  key : String
+  requestHash : String
+  resourceId : String?
+  responseStatus : Int
+  responseBody : Json
+  createdAt : DateTime
+}
+class "BillingAuditLog" as billing__BillingAuditLog {
+  id : String
+  eventType : String
+  actorId : String?
+  invoiceId : String?
+  reason : String?
+  requestId : String?
+  createdAt : DateTime
+}
+class "BillingOutboxEvent" as billing__BillingOutboxEvent {
+  id : String
+  eventType : String
+  aggregateId : String
+  aggregateVersion : Int
+  payload : Json
+  status : String
+  attempts : Int
+  occurredAt : DateTime
+  publishedAt : DateTime?
+}
+
+package "notification" {
+  class "NotificationEmailJob" as notification__NotificationEmailJob {
+    eventId : String
+  }
+}
+
+billing__BillingIdempotencyRecord ..> billing__Invoice : resourceId → id
+' services/apps/billing-service/src/billing/billing.service.ts:162
+billing__BillingIdempotencyRecord ..> billing__Payment : resourceId → id
+' services/apps/billing-service/src/billing/billing.service.ts:252
+billing__BillingIdempotencyRecord ..> billing__PaymentAttempt : resourceId → id
+' services/apps/billing-service/src/billing/billing.service.ts:372
+billing__BillingAuditLog ..> billing__Invoice : invoiceId → id
+' services/apps/billing-service/src/billing/billing.service.ts:950
+billing__BillingOutboxEvent ..> billing__Invoice : aggregateId → id
+' services/apps/billing-service/src/billing/billing.service.ts:959
+' services/apps/billing-service/src/billing/billing.service.ts:955
+billing__BillingOutboxEvent ..> notification__NotificationEmailJob : id → eventId
+' services/apps/billing-service/src/billing/notification-outbox.service.ts:9
+' services/libs/platform/src/outbox/notification-relay.ts:33
+' services/apps/notification-service/src/notification.service.ts:78
+' services/apps/notification-service/src/email/email-delivery.service.ts:22
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

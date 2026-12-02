@@ -1,0 +1,140 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/appointment/migrations/20261003223000_appointment_foundation/migration.sql
+' services/prisma/appointment/migrations/20261028223000_add_appointment_room_fields/migration.sql
+' services/prisma/appointment/migrations/20261103000000_notification_relay_start/migration.sql
+' services/prisma/appointment/migrations/20261107170000_reassignment_claim/migration.sql
+' services/prisma/appointment/migrations/20261114040000_reason_for_visit/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+title Đặt lịch và giữ chỗ
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "appointment_assignment_history" as appointment__appointment_assignment_history #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} appointment_id : uuid <<FK>> NOT NULL
+  {field} from_doctor_id : uuid NULL
+  {field} to_doctor_id : uuid NOT NULL
+  {field} rank_code : character varying(50) NOT NULL
+  {field} reason : character varying(500) NOT NULL
+  {field} actor_id : uuid NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "appointment_audit_logs" as appointment__appointment_audit_logs #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} event_type : character varying(100) NOT NULL
+  {field} actor_id : uuid NULL
+  {field} resource_id : uuid NULL
+  {field} reason : character varying(500) NULL
+  {field} request_id : character varying(100) NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+entity "appointment_idempotency_records" as appointment__appointment_idempotency_records #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} scope : character varying(100) NOT NULL
+  {field} key : character varying(128) NOT NULL
+  {field} request_hash : character(64) NOT NULL
+  {field} resource_id : uuid NULL
+  {field} response_status : integer NOT NULL
+  {field} response_body : jsonb NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+
+entity "appointments" as appointment__appointments #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} appointment_code : character varying(24) <<UK>> NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} service_id : uuid NOT NULL
+  {field} channel : "BookingChannel" NOT NULL
+  {field} selection_mode : "SelectionMode" NOT NULL
+  {field} requested_doctor_id : uuid NULL
+  {field} requested_rank_code : character varying(50) NULL
+  {field} assigned_doctor_id : uuid NOT NULL
+  {field} assigned_rank_code : character varying(50) NOT NULL
+  {field} specialty_id : uuid NOT NULL
+  {field} start_at : timestamp(6) with time zone NOT NULL
+  {field} end_at : timestamp(6) with time zone NOT NULL
+  {field} status : "AppointmentStatus" NOT NULL
+  {field} service_name_snapshot : character varying(200) NOT NULL
+  {field} service_version : integer NOT NULL
+  {field} base_price_id : uuid NOT NULL
+  {field} base_amount_minor : bigint NOT NULL
+  {field} rank_surcharge_price_id : uuid NULL
+  {field} rank_surcharge_amount_minor : bigint NOT NULL
+  {field} estimated_total_minor : bigint NOT NULL
+  {field} currency : character(3) NOT NULL
+  {field} queue_estimate_minutes : integer NULL
+  {field} availability_version : bigint NOT NULL
+  {field} reception_case_id : uuid NULL
+  {field} encounter_id : uuid NULL
+  {field} checked_in_at : timestamp(6) with time zone NULL
+  {field} clinical_started_at : timestamp(6) with time zone NULL
+  {field} completed_at : timestamp(6) with time zone NULL
+  {field} cancellation_reason : character varying(500) NULL
+  {field} reschedule_count : integer NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+  {field} room_id : uuid NULL
+  {field} room_code : character varying(30) NULL
+  {field} room_name_snapshot : character varying(120) NULL
+  {field} reassignment_claimed_by : uuid NULL
+  {field} reassignment_claim_expires_at : timestamp(6) with time zone NULL
+  {field} reassignment_reason : character varying(500) NULL
+  {field} reason_for_visit : character varying(2000) NULL
+}
+
+entity "slot_holds" as appointment__slot_holds #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} service_id : uuid NOT NULL
+  {field} doctor_id : uuid NOT NULL
+  {field} rank_code : character varying(50) NOT NULL
+  {field} selection_mode : "SelectionMode" NOT NULL
+  {field} start_at : timestamp(6) with time zone NOT NULL
+  {field} end_at : timestamp(6) with time zone NOT NULL
+  {field} status : "SlotHoldStatus" NOT NULL
+  {field} expires_at : timestamp(6) with time zone NOT NULL
+  {field} consumed_by_appointment_id : uuid <<FK>> NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} room_id : uuid NULL
+  {field} room_code : character varying(30) NULL
+  {field} room_name : character varying(120) NULL
+}
+
+appointment__appointments ||--o{ appointment__appointment_assignment_history : appointment_id
+appointment__appointments |o--o{ appointment__slot_holds : consumed_by_appointment_id
+
+appointment__appointment_idempotency_records ..> appointment__slot_holds : resource_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:719
+appointment__appointment_idempotency_records ..> appointment__appointments : resource_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:858
+appointment__appointment_audit_logs ..> appointment__appointments : resource_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:1513
+
+@enduml

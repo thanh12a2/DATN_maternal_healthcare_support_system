@@ -1,0 +1,124 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/appointment/migrations/20261003223000_appointment_foundation/migration.sql
+' services/prisma/appointment/migrations/20261028223000_add_appointment_room_fields/migration.sql
+' services/prisma/appointment/migrations/20261103000000_notification_relay_start/migration.sql
+' services/prisma/appointment/migrations/20261107170000_reassignment_claim/migration.sql
+' services/prisma/appointment/migrations/20261114040000_reason_for_visit/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+title Outbox và consumer
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 180
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "appointment_outbox_events" as appointment__appointment_outbox_events #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} event_type : character varying(120) NOT NULL
+  {field} aggregate_id : uuid NOT NULL
+  {field} aggregate_version : integer NOT NULL
+  {field} payload : jsonb NOT NULL
+  {field} status : character varying(20) NOT NULL
+  {field} attempts : integer NOT NULL
+  {field} occurred_at : timestamp(6) with time zone NOT NULL
+  {field} published_at : timestamp(6) with time zone NULL
+}
+entity "appointments" as appointment__appointments #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} appointment_code : character varying(24) <<UK>> NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} service_id : uuid NOT NULL
+  {field} channel : "BookingChannel" NOT NULL
+  {field} selection_mode : "SelectionMode" NOT NULL
+  {field} requested_doctor_id : uuid NULL
+  {field} requested_rank_code : character varying(50) NULL
+  {field} assigned_doctor_id : uuid NOT NULL
+  {field} assigned_rank_code : character varying(50) NOT NULL
+  {field} specialty_id : uuid NOT NULL
+  {field} start_at : timestamp(6) with time zone NOT NULL
+  {field} end_at : timestamp(6) with time zone NOT NULL
+  {field} status : "AppointmentStatus" NOT NULL
+  {field} service_name_snapshot : character varying(200) NOT NULL
+  {field} service_version : integer NOT NULL
+  {field} base_price_id : uuid NOT NULL
+  {field} base_amount_minor : bigint NOT NULL
+  {field} rank_surcharge_price_id : uuid NULL
+  {field} rank_surcharge_amount_minor : bigint NOT NULL
+  {field} estimated_total_minor : bigint NOT NULL
+  {field} currency : character(3) NOT NULL
+  {field} queue_estimate_minutes : integer NULL
+  {field} availability_version : bigint NOT NULL
+  {field} reception_case_id : uuid NULL
+  {field} encounter_id : uuid NULL
+  {field} checked_in_at : timestamp(6) with time zone NULL
+  {field} clinical_started_at : timestamp(6) with time zone NULL
+  {field} completed_at : timestamp(6) with time zone NULL
+  {field} cancellation_reason : character varying(500) NULL
+  {field} reschedule_count : integer NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+  {field} room_id : uuid NULL
+  {field} room_code : character varying(30) NULL
+  {field} room_name_snapshot : character varying(120) NULL
+  {field} reassignment_claimed_by : uuid NULL
+  {field} reassignment_claim_expires_at : timestamp(6) with time zone NULL
+  {field} reassignment_reason : character varying(500) NULL
+  {field} reason_for_visit : character varying(2000) NULL
+}
+
+package "audit-log" {
+  entity "audit_entries" as audit_log__audit_entries #header:326896 {
+    {field} event_id : uuid NOT NULL
+  }
+}
+package "notification" {
+  entity "notification_pending_events" as notification__notification_pending_events #header:326896 {
+    {field} event_id : uuid <<PK>> NOT NULL
+  }
+}
+package "reporting" {
+  entity "reporting_consumed_events" as reporting__reporting_consumed_events #header:326896 {
+    {field} event_id : uuid <<PK>> NOT NULL
+  }
+}
+
+appointment__appointment_outbox_events ..> appointment__appointments : aggregate_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:1520
+appointment__appointment_outbox_events ..> audit_log__audit_entries : id → event_id
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:26
+' services/apps/audit-log-service/src/audit.service.ts:28
+' services/apps/audit-log-service/src/audit.service.ts:22
+appointment__appointment_outbox_events ..> reporting__reporting_consumed_events : id → event_id
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:26
+' services/apps/reporting-service/src/reporting.service.ts:36
+' services/apps/reporting-service/src/reporting.service.ts:25
+appointment__appointment_outbox_events ..> notification__notification_pending_events : id → event_id
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:26
+' services/apps/notification-service/src/notification.service.ts:71
+' services/apps/notification-service/src/notification.service.ts:83
+
+@enduml

@@ -1,0 +1,147 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/consultation/migrations/20261004090000_foundation/migration.sql
+' services/prisma/consultation/migrations/20261028000000_add_escalations/migration.sql
+' services/prisma/consultation/migrations/20261029000000_read_receipts/migration.sql
+' services/prisma/consultation/migrations/20261103000000_notification_relay_start/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 95
+skinparam ranksep 165
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "consultation_assignments" as consultation__consultation_assignments #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} thread_id : uuid <<FK>> NOT NULL
+  {field} doctor_id : uuid NOT NULL
+  {field} status : "AssignmentStatus" NOT NULL
+  {field} assigned_by : uuid NOT NULL
+  {field} assigned_at : timestamp(6) with time zone NOT NULL
+  {field} ended_at : timestamp(6) with time zone NULL
+}
+entity "consultation_escalations" as consultation__consultation_escalations #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} thread_id : uuid <<FK>> NOT NULL
+  {field} reason_code : character varying(50) NOT NULL
+  {field} detail : character varying(500) NULL
+  {field} status : "EscalationStatus" NOT NULL
+  {field} raised_by_account_id : uuid NOT NULL
+  {field} raised_at : timestamp(6) with time zone NOT NULL
+  {field} acknowledged_by_account_id : uuid NULL
+  {field} acknowledged_at : timestamp(6) with time zone NULL
+  {field} resolved_by_account_id : uuid NULL
+  {field} resolved_at : timestamp(6) with time zone NULL
+  {field} resolution_note : character varying(500) NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+entity "consultation_messages" as consultation__consultation_messages #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} thread_id : uuid <<FK>> NOT NULL
+  {field} sequence_no : bigint NOT NULL
+  {field} sender_account_id : uuid NOT NULL
+  {field} sender_type : character varying(30) NOT NULL
+  {field} client_message_id : uuid NOT NULL
+  {field} body : character varying(4000) NOT NULL
+  {field} body_hash : character(64) NOT NULL
+  {field} sent_at : timestamp(6) with time zone NOT NULL
+}
+entity "consultation_outbox" as consultation__consultation_outbox #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} event_type : character varying(120) NOT NULL
+  {field} aggregate_id : uuid NOT NULL
+  {field} payload : jsonb NOT NULL
+  {field} status : character varying(20) NOT NULL
+  {field} occurred_at : timestamp(6) with time zone NOT NULL
+}
+entity "consultation_read_receipts" as consultation__consultation_read_receipts #header:326896 {
+  {field} thread_id : uuid <<PK, FK>> NOT NULL
+  {field} account_id : uuid <<PK>> NOT NULL
+  {field} last_read_sequence : bigint NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+entity "consultation_threads" as consultation__consultation_threads #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} appointment_id : uuid NULL
+  {field} subject : character varying(160) NOT NULL
+  {field} status : "ConsultationStatus" NOT NULL
+  {field} assigned_doctor_id : uuid NULL
+  {field} last_sequence_no : bigint NOT NULL
+  {field} last_message_at : timestamp(6) with time zone NULL
+  {field} created_by_account_id : uuid NOT NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+entity "notification_relay_published" as consultation__notification_relay_published #header:326896 {
+  {field} event_id : uuid <<PK, FK>> NOT NULL
+  {field} published_at : timestamp(6) with time zone NOT NULL
+}
+entity "notification_relay_settings" as consultation__notification_relay_settings #header:326896 {
+  {field} id : integer <<PK>> NOT NULL
+  {field} enabled_from : timestamp(6) with time zone NOT NULL
+}
+
+consultation__consultation_threads ||--o{ consultation__consultation_assignments : thread_id
+consultation__consultation_threads ||--o{ consultation__consultation_escalations : thread_id
+consultation__consultation_threads ||--o{ consultation__consultation_messages : thread_id
+consultation__consultation_threads ||--o{ consultation__consultation_read_receipts : thread_id
+consultation__consultation_outbox ||--o| consultation__notification_relay_published : event_id
+
+package "appointment" {
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "doctor" {
+  entity "doctors" as doctor__doctors #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+consultation__consultation_outbox ..> consultation__consultation_threads : aggregate_id → id
+' services/apps/consultation-service/src/consultation.service.ts:144
+consultation__consultation_threads ..> patient__patients : patient_id → id
+' services/apps/consultation-service/src/consultation.controller.ts:47
+' services/apps/consultation-service/src/consultation.service.ts:34
+consultation__consultation_threads ..> appointment__appointments : appointment_id → id
+' services/apps/consultation-service/src/consultation.controller.ts:52
+' services/apps/consultation-service/src/consultation.service.ts:35
+consultation__consultation_threads ..> doctor__doctors : assigned_doctor_id → id
+' services/apps/consultation-service/src/consultation.controller.ts:54
+' services/apps/consultation-service/src/consultation.service.ts:40
+consultation__consultation_outbox ..> consultation__notification_relay_settings : occurred_at >= enabled_from
+' services/apps/consultation-service/src/notification-outbox.service.ts:9
+' services/libs/platform/src/outbox/notification-relay.ts:30
+
+@enduml

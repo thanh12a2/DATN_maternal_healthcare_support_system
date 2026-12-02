@@ -1,0 +1,119 @@
+' Revision 9057d4d | services/prisma/doctor/schema.prisma
+' ConsultationRank: services/prisma/doctor/schema.prisma:61 -> consultation_ranks
+' ClinicRoom: services/prisma/doctor/schema.prisma:75 -> clinic_rooms
+' Doctor: services/prisma/doctor/schema.prisma:88 -> doctors
+' DoctorProfile: services/prisma/doctor/schema.prisma:111 -> doctor_profiles
+' Specialty: services/prisma/doctor/schema.prisma:125 -> specialties
+' DoctorSpecialty: services/prisma/doctor/schema.prisma:138 -> doctor_specialties
+' DoctorSchedule: services/prisma/doctor/schema.prisma:149 -> doctor_schedules
+' DoctorAvailability: services/prisma/doctor/schema.prisma:172 -> doctor_availabilities
+' DoctorLeaveRequest: services/prisma/doctor/schema.prisma:192 -> doctor_leave_requests
+' AuditRecord: services/prisma/doctor/schema.prisma:230 -> audit_records
+' OutboxEvent: services/prisma/doctor/schema.prisma:244 -> outbox_events
+@startuml
+title Tham chiếu từ các phân hệ
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+
+class "Doctor" as doctor__Doctor {
+  id : String
+  accountId : String
+  licenseNumber : String
+  consultationRank : DoctorConsultationRank
+  status : DoctorStatus
+  version : Int
+  deletedAt : DateTime?
+  createdAt : DateTime
+  updatedAt : DateTime
+  profile : DoctorProfile?
+  rank : ConsultationRank?
+  specialties : DoctorSpecialty[]
+  schedules : DoctorSchedule[]
+  availabilities : DoctorAvailability[]
+  leaveRequests : DoctorLeaveRequest[]
+  audits : AuditRecord[]
+  outboxEvents : OutboxEvent[]
+}
+
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    assignedDoctorId : String
+  }
+  class "SlotHold" as appointment__SlotHold {
+    doctorId : String
+  }
+}
+package "consultation" {
+  class "ConsultationThread" as consultation__ConsultationThread {
+    assignedDoctorId : String?
+  }
+}
+package "medical-record" {
+  class "ClinicalEncounter" as medical_record__ClinicalEncounter {
+    primaryDoctorId : String
+  }
+  class "EncounterPretermAssessment" as medical_record__EncounterPretermAssessment {
+    doctorId : String
+  }
+}
+package "prescription" {
+  class "Prescription" as prescription__Prescription {
+    prescribingDoctorId : String
+  }
+}
+package "treatment-plan" {
+  class "TreatmentPlan" as treatment_plan__TreatmentPlan {
+    authorDoctorId : String
+  }
+}
+
+appointment__Appointment ..> doctor__Doctor : assignedDoctorId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:820
+' services/apps/appointment-service/src/appointments/appointment.service.ts:122
+medical_record__ClinicalEncounter ..> doctor__Doctor : primaryDoctorId → id
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:182
+' services/apps/medical-record-service/src/medical/medical.service.ts:91
+consultation__ConsultationThread ..> doctor__Doctor : assignedDoctorId → id
+' services/apps/consultation-service/src/consultation.controller.ts:54
+' services/apps/consultation-service/src/consultation.service.ts:40
+appointment__SlotHold ..> doctor__Doctor : doctorId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:491
+' services/apps/appointment-service/src/appointments/appointment.service.ts:685
+medical_record__EncounterPretermAssessment ..> doctor__Doctor : doctorId → id
+' services/apps/medical-record-service/src/medical/doctor-identity.gateway.ts:43
+' services/apps/medical-record-service/src/medical/encounter-preterm.service.ts:94
+prescription__Prescription ..> doctor__Doctor : prescribingDoctorId → id
+' services/apps/prescription-service/src/prescription.controller.ts:104
+' services/apps/prescription-service/src/prescription.service.ts:23
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:83
+' services/apps/doctor-service/src/doctors/doctor.service.ts:323
+treatment_plan__TreatmentPlan ..> doctor__Doctor : authorDoctorId → id
+' services/apps/treatment-plan-service/src/treatment.controller.ts:70
+' services/apps/treatment-plan-service/src/treatment.service.ts:98
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:83
+' services/apps/doctor-service/src/doctors/doctor.service.ts:323
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

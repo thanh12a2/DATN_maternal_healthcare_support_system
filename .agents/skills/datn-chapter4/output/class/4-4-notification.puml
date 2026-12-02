@@ -1,0 +1,186 @@
+' Revision 9057d4d | services/prisma/notification/schema.prisma
+' PersonalInboxSignalOutbox: services/prisma/notification/schema.prisma:11 -> personal_inbox_signal_outbox
+' Notification: services/prisma/notification/schema.prisma:42 -> notifications
+' MobilePushDevice: services/prisma/notification/schema.prisma:64 -> mobile_push_devices
+' MobilePushJob: services/prisma/notification/schema.prisma:78 -> mobile_push_jobs
+' DeliveryAttempt: services/prisma/notification/schema.prisma:97 -> delivery_attempts
+' NotificationPendingEvent: services/prisma/notification/schema.prisma:119 -> notification_pending_events
+' NotificationEmailJob: services/prisma/notification/schema.prisma:132 -> notification_email_jobs
+@startuml
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 170
+skinparam ranksep 250
+left to right direction
+
+class "PersonalInboxSignalOutbox" as notification__PersonalInboxSignalOutbox {
+  id : String
+  recipientAccountId : String
+  occurredAt : DateTime
+}
+class "Notification" as notification__Notification {
+  id : String
+  sourceEventId : String
+  eventType : String
+  recipientAccountId : String
+  templateCode : String
+  category : NotificationCategory
+  title : String
+  body : String
+  resourceType : String?
+  resourceId : String?
+  readAt : DateTime?
+  deletedAt : DateTime?
+  createdAt : DateTime
+  deliveries : DeliveryAttempt[]
+  pushJobs : MobilePushJob[]
+}
+class "MobilePushDevice" as notification__MobilePushDevice {
+  installationId : String
+  recipientAccountId : String
+  token : String
+  platform : String
+  bindingId : String
+  active : Boolean
+  updatedAt : DateTime
+  jobs : MobilePushJob[]
+}
+class "MobilePushJob" as notification__MobilePushJob {
+  id : String
+  notificationId : String
+  installationId : String
+  bindingId : String
+  status : String
+  attempts : Int
+  nextAttemptAt : DateTime
+  lastError : String?
+  providerId : String?
+  createdAt : DateTime
+  notification : Notification
+  device : MobilePushDevice
+}
+class "DeliveryAttempt" as notification__DeliveryAttempt {
+  id : String
+  notificationId : String
+  channel : DeliveryChannel
+  status : DeliveryStatus
+  attempt : Int
+  providerMessageId : String?
+  lastErrorCode : String?
+  attemptedAt : DateTime
+  notification : Notification
+}
+class "NotificationPendingEvent" as notification__NotificationPendingEvent {
+  eventId : String
+  eventType : String
+  payload : Json
+  status : String
+  attempts : Int
+  nextAttemptAt : DateTime
+  lastError : String?
+  receivedAt : DateTime
+}
+class "NotificationEmailJob" as notification__NotificationEmailJob {
+  id : String
+  eventId : String
+  kind : String
+  appointmentId : String
+  patientId : String
+  encounterId : String?
+  occurredAt : DateTime
+  status : String
+  attempts : Int
+  nextAttemptAt : DateTime
+  lastError : String?
+  providerMessageId : String?
+  sentAt : DateTime?
+  createdAt : DateTime
+}
+
+notification__Notification "1" -- "0..*" notification__DeliveryAttempt : deliveries / notification
+notification__Notification "1" -- "0..*" notification__MobilePushJob : pushJobs / notification
+notification__MobilePushDevice "1" -- "0..*" notification__MobilePushJob : jobs / device
+
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    id : String
+  }
+  class "AppointmentOutboxEvent" as appointment__AppointmentOutboxEvent {
+    id : String
+  }
+}
+package "auth" {
+  class "Account" as auth__Account {
+    id : String
+  }
+}
+package "billing" {
+  class "BillingOutboxEvent" as billing__BillingOutboxEvent {
+    id : String
+  }
+}
+package "medical-record" {
+  class "ClinicalEncounter" as medical_record__ClinicalEncounter {
+    id : String
+  }
+  class "MedicalOutbox" as medical_record__MedicalOutbox {
+    id : String
+  }
+}
+package "patient" {
+  class "Patient" as patient__Patient {
+    id : String
+  }
+}
+
+notification__Notification ..> notification__NotificationPendingEvent : sourceEventId → eventId
+' services/apps/notification-service/src/notification.service.ts:246
+appointment__AppointmentOutboxEvent ..> notification__NotificationPendingEvent : id → eventId
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:26
+' services/apps/notification-service/src/notification.service.ts:71
+' services/apps/notification-service/src/notification.service.ts:83
+notification__Notification ..> notification__PersonalInboxSignalOutbox : trigger / personal_inbox_signal_changed
+' services/prisma/notification/migrations/20261129100000_inbox_soft_delete/migration.sql:13
+' services/prisma/notification/migrations/20261129100000_inbox_soft_delete/migration.sql:6
+notification__NotificationEmailJob ..> patient__Patient : patientId → id
+' services/apps/notification-service/src/email/email-delivery.service.ts:44
+notification__NotificationEmailJob ..> appointment__Appointment : appointmentId → id
+' services/apps/notification-service/src/email/email-delivery.service.ts:48
+medical_record__MedicalOutbox ..> notification__NotificationEmailJob : id → eventId
+' services/apps/medical-record-service/src/medical/clinical-email-outbox.service.ts:22
+' services/apps/notification-service/src/notification.service.ts:62
+' services/apps/notification-service/src/email/email-delivery.service.ts:29
+billing__BillingOutboxEvent ..> notification__NotificationEmailJob : id → eventId
+' services/apps/billing-service/src/billing/notification-outbox.service.ts:9
+' services/libs/platform/src/outbox/notification-relay.ts:33
+' services/apps/notification-service/src/notification.service.ts:78
+' services/apps/notification-service/src/email/email-delivery.service.ts:22
+notification__Notification ..> auth__Account : recipientAccountId → id
+' services/apps/patient-service/src/patients/patients.service.ts:141
+' services/apps/notification-service/src/notification.service.ts:183
+' services/apps/notification-service/src/notification.service.ts:247
+notification__NotificationEmailJob ..> medical_record__ClinicalEncounter : encounterId → id
+' services/apps/notification-service/src/email/email-delivery.service.ts:29
+' services/apps/medical-record-service/src/medical/medical.service.ts:508
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

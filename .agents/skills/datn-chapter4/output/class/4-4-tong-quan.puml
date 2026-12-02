@@ -1,0 +1,121 @@
+' Revision 9057d4d | Diagram sources: services/prisma/
+' Scope: patient, appointment, receptionist, queue, medical-record, billing.
+@startuml
+title Đặt lịch, tiếp nhận và hàng đợi
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam packageStyle rectangle
+skinparam packageTitleAlignment right
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 180
+left to right direction
+
+package "patient" {
+  class "Patient" as patient__Patient {
+    id : String
+    emergencyContacts : EmergencyContact[]
+  }
+  class "EmergencyContact" as patient__EmergencyContact {
+    id : String
+    patient : Patient
+  }
+}
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    id : String
+    holds : SlotHold[]
+    patientId : String
+    assignedDoctorId : String
+    serviceId : String
+  }
+  class "SlotHold" as appointment__SlotHold {
+    id : String
+    appointment : Appointment?
+  }
+}
+package "receptionist" {
+  class "ReceptionCase" as receptionist__ReceptionCase {
+    id : String
+    admission : Admission?
+    appointmentId : String?
+  }
+  class "Admission" as receptionist__Admission {
+    id : String
+    receptionCase : ReceptionCase
+    invoiceId : String?
+    encounterId : String?
+    queueJourneyId : String?
+    queueTicketId : String?
+  }
+}
+package "queue" {
+  class "QueueJourney" as queue__QueueJourney {
+    id : String
+    tickets : StageTicket[]
+    appointmentId : String
+    encounterId : String
+  }
+  class "StageTicket" as queue__StageTicket {
+    id : String
+    journey : QueueJourney
+  }
+}
+
+patient__Patient "1" -- "0..*" patient__EmergencyContact : emergencyContacts / patient
+appointment__Appointment "0..1" -- "0..*" appointment__SlotHold : holds / appointment
+receptionist__ReceptionCase "1" -- "0..1" receptionist__Admission : admission / receptionCase
+queue__QueueJourney "1" -- "0..*" queue__StageTicket : tickets / journey
+
+package "catalog" {
+  class "MedicalService" as catalog__MedicalService {
+    id : String
+  }
+}
+package "doctor" {
+  class "Doctor" as doctor__Doctor {
+    id : String
+  }
+}
+
+appointment__Appointment ..> patient__Patient : patientId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:762
+appointment__Appointment ..> doctor__Doctor : assignedDoctorId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:820
+' services/apps/appointment-service/src/appointments/appointment.service.ts:122
+appointment__Appointment ..> catalog__MedicalService : serviceId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:769
+' services/apps/appointment-service/src/appointments/dependency.gateway.ts:138
+receptionist__ReceptionCase ..> appointment__Appointment : appointmentId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:38
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:74
+receptionist__Admission ..> queue__QueueJourney : queueJourneyId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:490
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+receptionist__Admission ..> queue__StageTicket : queueTicketId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:491
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+queue__QueueJourney ..> appointment__Appointment : appointmentId → id
+' services/apps/queue-service/src/queue/queue.service.ts:20
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

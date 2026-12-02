@@ -1,0 +1,85 @@
+' Revision 9057d4d | Diagram sources: services/prisma/
+' Scope: patient, appointment, receptionist, queue, medical-record, billing.
+@startuml
+title Hóa đơn, thanh toán và tín hiệu tiếp đón
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 170
+skinparam ranksep 250
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "appointment" {
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} patient_id : uuid NOT NULL
+    {field} assigned_doctor_id : uuid NOT NULL
+    {field} service_id : uuid NOT NULL
+  }
+
+}
+package "receptionist" {
+  entity "admissions" as receptionist__admissions #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} reception_case_id : uuid <<FK, UK>> NOT NULL
+    {field} invoice_id : uuid NULL
+    {field} encounter_id : uuid NULL
+    {field} queue_journey_id : uuid NULL
+    {field} queue_ticket_id : uuid NULL
+  }
+
+}
+package "billing" {
+  entity "invoices" as billing__invoices #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} appointment_id : uuid NOT NULL
+    {field} encounter_id : uuid NULL
+  }
+  entity "payments" as billing__payments #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} invoice_id : uuid <<FK, UK>> NOT NULL
+  }
+}
+
+billing__invoices ||--o| billing__payments : invoice_id
+
+package "billing" {
+  entity "reception_work_signal_outbox" as billing__reception_work_signal_outbox #header:326896 {
+  }
+}
+
+receptionist__admissions ..> billing__invoices : invoice_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:330
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:122
+billing__invoices ..> appointment__appointments : appointment_id → id
+' services/apps/billing-service/src/billing/billing.service.ts:89
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:122
+billing__invoices ..> billing__reception_work_signal_outbox : trigger / invoices
+' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql:20
+' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql:10
+billing__payments ..> billing__reception_work_signal_outbox : trigger / payments
+' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql:19
+' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql:10
+
+@enduml

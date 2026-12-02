@@ -1,0 +1,83 @@
+' UC-22 | Vòng đời phiên chatbot, làm mới token và thử lại
+' Revision 9057d4d
+' frontend/src/modules/patient/components/chatbot/ChatbotWidget.tsx
+' frontend/src/services/chatbot.ts
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 230
+
+actor PATIENT as u
+boundary ChatbotWidget as ui
+control sendChatMessage as client
+participant CHATBOT_BASE_URL as bot
+collections localStorage as cache
+
+autonumber "0:"
+u -> ui : Gọi handleSend hoặc handleRetry
+ui -> ui : Gọi submitMessage(message, retry)
+note right of ui : Bỏ qua nếu !trimmed hoặc loading.\nChỉ thêm userMsg khi !retry.
+opt !chatSession
+  ui -> ui : Tạo activeSession và conversationId\nTạo guestSessionToken nếu thiếu accessToken
+  ui -> cache : Gọi saveChatSession(userId, activeSession)
+end
+par sendChatMessage
+ui -> client ++ : Gọi sendChatMessage(trimmed, options)
+client -> client : Gọi AbortController + CHATBOT_TIMEOUT_MS (90000)
+client -> bot : Gọi POST /api/chat\nconversation_id, client_request_id
+bot -->> client : Trả HTTP response · status, body
+opt 401 và có accessToken, refreshAccessToken, chưa abort
+  client -> client : Gọi options.refreshAccessToken()
+  opt refreshed
+    client -> bot : Gọi POST /api/chat với Authorization mới
+    bot -->> client : Trả HTTP response · status, body
+  end
+end
+alt response.ok và body.answer là string
+  client -->> ui : Trả ChatbotResponse với request_id
+  opt requestEpoch === conversationEpochRef.current
+    ui -> cache : Gọi saveChatSession(userId, nextSession)
+    ui -> ui : Gọi setMessages(prev + botMsg)
+  end
+else Lỗi API, dữ liệu, timeout hoặc kết nối
+  client -->> ui : Trả ChatbotRequestError
+  opt Epoch còn khớp và controller chưa bị abort
+    ui -> ui : Gọi setError(... requestId), setRetryAvailable(true)
+  end
+end
+deactivate client
+else Người dùng dừng request
+  u -> ui : Gọi handleStop()
+  ui -> ui : Gọi requestControllerRef.current?.abort(), setLoading(false)
+end
+@enduml

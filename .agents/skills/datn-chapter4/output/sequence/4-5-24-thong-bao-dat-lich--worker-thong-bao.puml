@@ -1,0 +1,74 @@
+' UC-24 | Xử lý sự kiện đặt lịch, xác định người nhận và đẩy thông báo
+' Revision 9057d4d
+' services/apps/notification-service/src/notification.service.ts
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 230
+
+queue RabbitMQ as mq
+control NotificationService as svc
+entity AppPrismaService as db
+control PatientInternalService as pat
+
+autonumber "0:"
+mq ->> svc : Gửi consume(e) // appointment.booked.v1
+svc -> svc : Gọi validId, hash, supported (eventVersion === 1)
+svc -> db : Gọi notificationPendingEvent.upsert(eventId: id)
+opt supported
+  svc ->> svc : Gọi void flush()
+  svc -> db : Gọi findMany(PENDING, nextAttemptAt <= now, take: 25)
+  loop Mỗi pending event
+    alt aggregateId hoặc patientId không hợp lệ
+      svc -> db : Gọi updateMany(FAILED, INVALID_RECIPIENT_OR_RESOURCE)
+    else Hợp lệ
+      svc -> pat : Gọi gRPC resolveNotificationAccount({ patientId })
+      pat -->> svc : Trả found, accountId
+      group $transaction
+        opt patient.found && patient.accountId
+          svc -> db : Gọi notification.upsert(sourceEventId_recipientAccountId_templateCode)\nIN_APP / DELIVERED
+          svc -> db : Gọi mobilePushDevice.findMany(active: true)
+          loop Mỗi thiết bị active
+            svc -> db : Gọi mobilePushJob.upsert(notificationId_installationId)
+          end
+        end
+        svc -> db : Gọi notificationPendingEvent.updateMany\nDELIVERED hoặc SUPPRESSED / NO_LINKED_ACCOUNT
+      end
+      opt catch khi xử lý item
+        svc -> db : Gọi updateMany(attempts + 1, PROCESSING_FAILED, nextAttemptAt)
+      end
+    end
+  end
+end
+@enduml

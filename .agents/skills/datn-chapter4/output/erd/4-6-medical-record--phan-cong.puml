@@ -1,0 +1,98 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/medical-record/migrations/20261003230000_foundation/migration.sql
+' services/prisma/medical-record/migrations/20261029010000_encounter_appointment_sync/migration.sql
+' services/prisma/medical-record/migrations/20261109190000_clinical_email_relay/migration.sql
+' services/prisma/medical-record/migrations/20261109200000_clinical_file_upload_lock/migration.sql
+' services/prisma/medical-record/migrations/20261110220000_add_vital_height/migration.sql
+' services/prisma/medical-record/migrations/20261129180000_encounter_preterm_assessments/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+title Bác sĩ phụ trách và đánh giá ca khám
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 130
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} appointment_id : uuid <<UK>> NOT NULL
+  {field} patient_id : uuid NOT NULL
+  {field} pregnancy_episode_id : uuid <<FK>> NULL
+  {field} primary_doctor_id : uuid NOT NULL
+  {field} state : "EncounterState" NOT NULL
+  {field} chief_complaint : character varying(2000) NULL
+  {field} clinical_summary : character varying(10000) NULL
+  {field} started_at : timestamp(6) with time zone NULL
+  {field} review_ready_at : timestamp(6) with time zone NULL
+  {field} finalized_at : timestamp(6) with time zone NULL
+  {field} version : integer NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+  {field} updated_at : timestamp(6) with time zone NOT NULL
+}
+
+entity "encounter_preterm_assessments" as medical_record__encounter_preterm_assessments #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} encounter_id : uuid <<FK>> NOT NULL
+  {field} doctor_id : uuid NOT NULL
+  {field} service_id : uuid NOT NULL
+  {field} input_values : jsonb NOT NULL
+  {field} prediction : jsonb NOT NULL
+  {field} patient_report : jsonb NOT NULL
+  {field} created_at : timestamp(6) with time zone NOT NULL
+}
+
+medical_record__clinical_encounters ||--o{ medical_record__encounter_preterm_assessments : encounter_id
+
+package "catalog" {
+  entity "medical_services" as catalog__medical_services #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "doctor" {
+  entity "doctors" as doctor__doctors #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+medical_record__clinical_encounters ..> doctor__doctors : primary_doctor_id → id
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:182
+' services/apps/medical-record-service/src/medical/medical.service.ts:91
+medical_record__encounter_preterm_assessments ..> catalog__medical_services : service_id → id
+' services/apps/medical-record-service/src/medical/encounter-preterm.gateway.ts:48
+' services/apps/medical-record-service/src/medical/encounter-preterm.service.ts:131
+medical_record__encounter_preterm_assessments ..> doctor__doctors : doctor_id → id
+' services/apps/medical-record-service/src/medical/doctor-identity.gateway.ts:43
+' services/apps/medical-record-service/src/medical/encounter-preterm.service.ts:94
+medical_record__clinical_encounters ..> patient__patients : patient_id → id
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:181
+' services/apps/medical-record-service/src/medical/medical.service.ts:83
+
+@enduml

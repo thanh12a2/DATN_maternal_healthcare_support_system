@@ -1,0 +1,81 @@
+' Revision 9057d4d | services/prisma/appointment/schema.prisma
+' Appointment: services/prisma/appointment/schema.prisma:50 -> appointments
+' SlotHold: services/prisma/appointment/schema.prisma:102 -> slot_holds
+' AppointmentAssignmentHistory: services/prisma/appointment/schema.prisma:125 -> appointment_assignment_history
+' AppointmentIdempotencyRecord: services/prisma/appointment/schema.prisma:140 -> appointment_idempotency_records
+' AppointmentAuditLog: services/prisma/appointment/schema.prisma:154 -> appointment_audit_logs
+' AppointmentOutboxEvent: services/prisma/appointment/schema.prisma:167 -> appointment_outbox_events
+@startuml
+title Giữ chỗ và tra cứu điều kiện
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 210
+left to right direction
+
+class "SlotHold" as appointment__SlotHold {
+  id : String
+  patientId : String
+  serviceId : String
+  doctorId : String
+  rankCode : String
+  selectionMode : SelectionMode
+  roomId : String?
+  roomCode : String?
+  roomName : String?
+  startAt : DateTime
+  endAt : DateTime
+  status : SlotHoldStatus
+  expiresAt : DateTime
+  consumedByAppointmentId : String?
+  createdAt : DateTime
+  appointment : Appointment?
+}
+
+package "catalog" {
+  class "MedicalService" as catalog__MedicalService {
+    id : String
+  }
+}
+package "doctor" {
+  class "Doctor" as doctor__Doctor {
+    id : String
+  }
+}
+package "patient" {
+  class "Patient" as patient__Patient {
+    id : String
+  }
+}
+
+appointment__SlotHold ..> patient__Patient : patientId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:464
+' services/apps/appointment-service/src/appointments/appointment.service.ts:1422
+appointment__SlotHold ..> catalog__MedicalService : serviceId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:480
+' services/apps/appointment-service/src/appointments/appointment.service.ts:699
+appointment__SlotHold ..> doctor__Doctor : doctorId → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:491
+' services/apps/appointment-service/src/appointments/appointment.service.ts:685
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

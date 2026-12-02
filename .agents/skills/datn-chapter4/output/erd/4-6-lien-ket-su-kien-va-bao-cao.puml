@@ -1,0 +1,72 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Outbox lịch hẹn, nhật ký và chỉ số báo cáo
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 130
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "appointment" {
+  entity "appointment_outbox_events" as appointment__appointment_outbox_events #header:326896 {
+    {field} aggregate_id : uuid NOT NULL
+    {field} id : uuid <<PK>> NOT NULL
+  }
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "audit-log" {
+  entity "audit_entries" as audit_log__audit_entries #header:326896 {
+    {field} event_id : uuid NOT NULL
+  }
+}
+package "reporting" {
+  entity "daily_metrics" as reporting__daily_metrics #header:326896 {
+    {field} business_date : date NOT NULL
+    {field} report_type : character varying(80) NOT NULL
+    {field} dimension_key : character varying(200) NOT NULL
+    {field} measures : jsonb NOT NULL
+  }
+  entity "reporting_consumed_events" as reporting__reporting_consumed_events #header:326896 {
+    {field} event_id : uuid <<PK>> NOT NULL
+  }
+}
+
+appointment__appointment_outbox_events ..> appointment__appointments : aggregate_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:1520
+reporting__reporting_consumed_events ..> reporting__daily_metrics : consume(event) / $transaction
+' services/apps/reporting-service/src/reporting.service.ts:56
+' services/apps/reporting-service/src/reporting.service.ts:81
+appointment__appointment_outbox_events ..> audit_log__audit_entries : id → event_id
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:26
+' services/apps/audit-log-service/src/audit.service.ts:28
+' services/apps/audit-log-service/src/audit.service.ts:22
+appointment__appointment_outbox_events ..> reporting__reporting_consumed_events : id → event_id
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:26
+' services/apps/reporting-service/src/reporting.service.ts:36
+' services/apps/reporting-service/src/reporting.service.ts:25
+
+@enduml

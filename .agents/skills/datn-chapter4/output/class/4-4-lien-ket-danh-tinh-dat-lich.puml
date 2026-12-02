@@ -1,0 +1,70 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Tài khoản, hồ sơ và tư vấn
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+
+package "auth" {
+  class "Account" as auth__Account {
+    id : String
+  }
+}
+package "consultation" {
+  class "ConsultationThread" as consultation__ConsultationThread {
+    patientId : String
+    assignedDoctorId : String?
+  }
+}
+package "doctor" {
+  class "Doctor" as doctor__Doctor {
+    id : String
+    accountId : String
+  }
+}
+package "patient" {
+  class "Patient" as patient__Patient {
+    authAccountId : String?
+    id : String
+  }
+}
+
+patient__Patient ..> auth__Account : authAccountId → id
+' services/apps/patient-service/src/patients/patients.service.ts:60
+' services/apps/auth-service/src/accounts/accounts.repository.ts:48
+' services/apps/auth-service/src/tokens/access-token.service.ts:38
+' services/apps/patient-service/src/auth/jwt-verifier.service.ts:57
+consultation__ConsultationThread ..> patient__Patient : patientId → id
+' services/apps/consultation-service/src/consultation.controller.ts:47
+' services/apps/consultation-service/src/consultation.service.ts:34
+consultation__ConsultationThread ..> doctor__Doctor : assignedDoctorId → id
+' services/apps/consultation-service/src/consultation.controller.ts:54
+' services/apps/consultation-service/src/consultation.service.ts:40
+doctor__Doctor ..> auth__Account : accountId → id
+' services/apps/doctor-service/src/doctors/doctor.service.ts:226
+' services/apps/doctor-service/src/doctors/doctor.service.ts:546
+' services/apps/doctor-service/src/doctors/doctor.service.ts:254
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

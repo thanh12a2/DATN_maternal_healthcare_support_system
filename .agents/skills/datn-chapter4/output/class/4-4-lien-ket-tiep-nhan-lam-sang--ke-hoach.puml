@@ -1,0 +1,74 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Kế hoạch chăm sóc và mẫu dặn dò
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 210
+left to right direction
+
+  class "Doctor" as doctor__Doctor <<doctor>> {
+    id : String
+  }
+  class "ClinicalEncounter" as medical_record__ClinicalEncounter <<medical-record>> {
+    id : String
+    appointmentId : String
+    primaryDoctorId : String
+    patientId : String
+  }
+  class "Patient" as patient__Patient <<patient>> {
+    id : String
+  }
+  class "TreatmentPlan" as treatment_plan__TreatmentPlan <<treatment-plan>> {
+    sourceEncounterId : String
+    patientId : String
+    authorDoctorId : String
+  }
+  class "TreatmentPlanItem" as treatment_plan__TreatmentPlanItem <<treatment-plan>> {
+    title : String
+    description : String
+  }
+  class "TreatmentPlanTemplate" as treatment_plan__TreatmentPlanTemplate <<treatment-plan>> {
+    title : String
+    content : String
+  }
+
+treatment_plan__TreatmentPlan "1" -- "0..*" treatment_plan__TreatmentPlanItem : items / plan
+treatment_plan__TreatmentPlan ..> medical_record__ClinicalEncounter : sourceEncounterId → id
+' services/apps/treatment-plan-service/src/treatment.controller.ts:37
+' services/apps/treatment-plan-service/src/treatment.service.ts:97
+treatment_plan__TreatmentPlanTemplate ..> treatment_plan__TreatmentPlanItem : title → title / content → description
+' frontend/src/modules/doctor/components/DoctorClinicalOrders.tsx:358
+' frontend/src/modules/doctor/components/DoctorClinicalOrders.tsx:359
+' services/apps/treatment-plan-service/src/treatment.service.ts:107
+treatment_plan__TreatmentPlan ..> patient__Patient : patientId → id
+' services/apps/treatment-plan-service/src/treatment.controller.ts:76
+' services/apps/treatment-plan-service/src/treatment.service.ts:95
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:33
+treatment_plan__TreatmentPlan ..> doctor__Doctor : authorDoctorId → id
+' services/apps/treatment-plan-service/src/treatment.controller.ts:70
+' services/apps/treatment-plan-service/src/treatment.service.ts:98
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:83
+' services/apps/doctor-service/src/doctors/doctor.service.ts:323
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

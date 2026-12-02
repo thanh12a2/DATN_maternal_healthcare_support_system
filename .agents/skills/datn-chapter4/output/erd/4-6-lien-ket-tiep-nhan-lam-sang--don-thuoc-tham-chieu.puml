@@ -1,0 +1,75 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Tham chiếu hồ sơ, bác sĩ và ca khám của đơn thuốc
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 170
+skinparam ranksep 250
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "doctor" {
+  entity "doctors" as doctor__doctors #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "medical-record" {
+  entity "clinical_encounters" as medical_record__clinical_encounters #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} appointment_id : uuid NOT NULL
+    {field} primary_doctor_id : uuid NOT NULL
+    {field} patient_id : uuid NOT NULL
+  }
+
+}
+package "patient" {
+  entity "patients" as patient__patients #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "prescription" {
+
+  entity "prescriptions" as prescription__prescriptions #header:326896 {
+    {field} encounter_id : uuid NOT NULL
+    {field} supersedes_prescription_id : uuid NULL
+    {field} id : uuid <<PK>> NOT NULL
+    {field} patient_id : uuid NOT NULL
+    {field} prescribing_doctor_id : uuid NOT NULL
+  }
+}
+
+prescription__prescriptions ..> medical_record__clinical_encounters : encounter_id → id
+' services/apps/prescription-service/src/prescription.controller.ts:45
+' services/apps/prescription-service/src/prescription.service.ts:49
+prescription__prescriptions ..> patient__patients : patient_id → id
+' services/apps/prescription-service/src/prescription.controller.ts:113
+' services/apps/prescription-service/src/prescription.service.ts:50
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:33
+prescription__prescriptions ..> doctor__doctors : prescribing_doctor_id → id
+' services/apps/prescription-service/src/prescription.controller.ts:104
+' services/apps/prescription-service/src/prescription.service.ts:23
+' services/libs/platform/src/grpc/clinical-doctor-access.ts:83
+' services/apps/doctor-service/src/doctors/doctor.service.ts:323
+
+@enduml

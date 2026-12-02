@@ -1,0 +1,51 @@
+' Ví dụ ERD trong phạm vi accounts và credentials.
+' services/prisma/migrations/20260824142300_auth_foundation/migration.sql
+' services/prisma/migrations/20261109170000_email_verification/migration.sql
+@startuml
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowColor #65717A
+' Dùng Graphviz mặc định để vẽ các đoạn nối ngang/dọc.
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 60
+left to right direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity accounts #header:326896 {
+  {field} id : UUID <<PK>> NOT NULL DEFAULT gen_random_uuid()
+  {field} email : VARCHAR(255) <<UK>> NOT NULL
+  status : "AccountStatus" NOT NULL DEFAULT 'ACTIVE'
+  {field} created_at : TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP
+  {field} updated_at : TIMESTAMPTZ(6) NOT NULL
+  {field} last_login_at : TIMESTAMPTZ(6) NULL
+  {field} email_verified_at : TIMESTAMPTZ(6) NULL
+  {field} verified_email : VARCHAR(255) NULL
+}
+entity credentials #header:326896 {
+  account_id : UUID <<PK, FK>> NOT NULL
+  password_hash : TEXT NOT NULL
+  {field} password_updated_at : TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP
+  failed_login_count : INTEGER NOT NULL DEFAULT 0
+  {field} locked_until : TIMESTAMPTZ(6) NULL
+}
+
+accounts ||--o| credentials : credentials_account_id_fkey\nON DELETE CASCADE ON UPDATE CASCADE
+@enduml

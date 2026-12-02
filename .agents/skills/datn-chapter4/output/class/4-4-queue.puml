@@ -1,0 +1,144 @@
+' Revision 9057d4d | services/prisma/queue/schema.prisma
+' QueueJourney: services/prisma/queue/schema.prisma:38 -> queue_journeys
+' QueueStage: services/prisma/queue/schema.prisma:54 -> queue_stages
+' StageTicket: services/prisma/queue/schema.prisma:64 -> stage_tickets
+' CallAttempt: services/prisma/queue/schema.prisma:97 -> call_attempts
+' QueueAudit: services/prisma/queue/schema.prisma:120 -> queue_audit
+' QueueOutbox: services/prisma/queue/schema.prisma:130 -> queue_outbox
+@startuml
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 180
+left to right direction
+
+class "QueueJourney" as queue__QueueJourney {
+  id : String
+  appointmentId : String
+  patientId : String
+  encounterId : String
+  businessDate : DateTime
+  lateMinutes : Int
+  lateDemoted : Boolean
+  state : JourneyState
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  tickets : StageTicket[]
+}
+class "QueueStage" as queue__QueueStage {
+  id : String
+  code : String
+  name : String
+  active : Boolean
+  roomCode : String?
+  createdAt : DateTime
+  tickets : StageTicket[]
+}
+class "StageTicket" as queue__StageTicket {
+  id : String
+  journeyId : String
+  stageId : String
+  sourceOrderId : String?
+  roomCode : String?
+  businessDate : DateTime
+  ordinal : Int
+  ticketCode : String
+  state : TicketState
+  basePriority : BasePriority
+  lateDemotion : Boolean
+  enqueueSequence : BigInt
+  callCount : Int
+  calledAt : DateTime?
+  callExpiresAt : DateTime?
+  assistanceClaimedBy : String?
+  assistanceClaimExpiresAt : DateTime?
+  assistanceHandledAt : DateTime?
+  serviceStartedAt : DateTime?
+  completedAt : DateTime?
+  version : Int
+  createdAt : DateTime
+  updatedAt : DateTime
+  journey : QueueJourney
+  stage : QueueStage
+  calls : CallAttempt[]
+}
+class "CallAttempt" as queue__CallAttempt {
+  id : String
+  ticketId : String
+  attemptNumber : Int
+  calledAt : DateTime
+  expiresAt : DateTime
+  outcome : String?
+  callerAccountId : String
+  roomCode : String?
+  ticket : StageTicket
+}
+class "QueueAudit" as queue__QueueAudit {
+  id : String
+  eventType : String
+  actorId : String?
+  ticketId : String?
+  reason : String?
+  createdAt : DateTime
+}
+class "QueueOutbox" as queue__QueueOutbox {
+  id : String
+  eventType : String
+  aggregateId : String
+  aggregateVersion : Int
+  payload : Json
+  status : String
+  occurredAt : DateTime
+  publishedAt : DateTime?
+}
+
+queue__QueueJourney "1" -- "0..*" queue__StageTicket : tickets / journey
+queue__QueueStage "1" -- "0..*" queue__StageTicket : tickets / stage
+queue__StageTicket "1" -- "0..*" queue__CallAttempt : calls / ticket
+
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    id : String
+  }
+}
+package "medical-record" {
+  class "ClinicalEncounter" as medical_record__ClinicalEncounter {
+    id : String
+  }
+}
+
+queue__QueueOutbox ..> queue__StageTicket : aggregateId → id
+' services/apps/queue-service/src/queue/queue.service.ts:205
+queue__QueueOutbox ..> queue__QueueJourney : aggregateId → id
+' services/apps/queue-service/src/queue/queue.service.ts:488
+queue__QueueJourney ..> appointment__Appointment : appointmentId → id
+' services/apps/queue-service/src/queue/queue.service.ts:20
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+queue__QueueJourney ..> medical_record__ClinicalEncounter : encounterId → id
+' services/apps/queue-service/src/queue/queue.service.ts:119
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+queue__QueueAudit ..> queue__StageTicket : ticketId → id
+' services/apps/queue-service/src/queue/queue.service.ts:29
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

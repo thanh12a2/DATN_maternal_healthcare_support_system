@@ -1,0 +1,118 @@
+' Revision 9057d4d | Diagram sources: services/prisma/
+' Scope: patient, appointment, receptionist, queue, medical-record, billing.
+@startuml
+title Đặt lịch, tiếp nhận và hàng đợi
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+package "patient" {
+  entity "emergency_contacts" as patient__emergency_contacts #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} patient_id : uuid <<FK>> NOT NULL
+  }
+  entity "patients" as patient__patients #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "appointment" {
+  entity "appointments" as appointment__appointments #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} patient_id : uuid NOT NULL
+    {field} assigned_doctor_id : uuid NOT NULL
+    {field} service_id : uuid NOT NULL
+  }
+  entity "slot_holds" as appointment__slot_holds #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} consumed_by_appointment_id : uuid <<FK>> NULL
+  }
+}
+package "receptionist" {
+  entity "admissions" as receptionist__admissions #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} reception_case_id : uuid <<FK, UK>> NOT NULL
+    {field} invoice_id : uuid NULL
+    {field} encounter_id : uuid NULL
+    {field} queue_journey_id : uuid NULL
+    {field} queue_ticket_id : uuid NULL
+  }
+  entity "reception_cases" as receptionist__reception_cases #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} appointment_id : uuid NULL
+  }
+}
+package "queue" {
+  entity "queue_journeys" as queue__queue_journeys #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} appointment_id : uuid NOT NULL
+    {field} encounter_id : uuid NOT NULL
+  }
+  entity "stage_tickets" as queue__stage_tickets #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+    {field} journey_id : uuid <<FK>> NOT NULL
+    {field} stage_id : uuid <<FK>> NOT NULL
+  }
+}
+
+patient__patients ||--o{ patient__emergency_contacts : patient_id
+appointment__appointments |o--o{ appointment__slot_holds : consumed_by_appointment_id
+receptionist__reception_cases ||--o| receptionist__admissions : reception_case_id
+queue__queue_journeys ||--o{ queue__stage_tickets : journey_id
+
+package "catalog" {
+  entity "medical_services" as catalog__medical_services #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+package "doctor" {
+  entity "doctors" as doctor__doctors #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+appointment__appointments ..> patient__patients : patient_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:762
+appointment__appointments ..> doctor__doctors : assigned_doctor_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:820
+' services/apps/appointment-service/src/appointments/appointment.service.ts:122
+appointment__appointments ..> catalog__medical_services : service_id → id
+' services/apps/appointment-service/src/appointments/appointment.service.ts:769
+' services/apps/appointment-service/src/appointments/dependency.gateway.ts:138
+receptionist__reception_cases ..> appointment__appointments : appointment_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:38
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:74
+receptionist__admissions ..> queue__queue_journeys : queue_journey_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:490
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+receptionist__admissions ..> queue__stage_tickets : queue_ticket_id → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:491
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+queue__queue_journeys ..> appointment__appointments : appointment_id → id
+' services/apps/queue-service/src/queue/queue.service.ts:20
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+
+@enduml

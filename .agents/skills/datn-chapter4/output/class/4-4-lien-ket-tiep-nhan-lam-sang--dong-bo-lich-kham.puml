@@ -1,0 +1,92 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Đồng bộ lịch hẹn từ ca khám và hàng đợi
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 55
+skinparam ranksep 180
+left to right direction
+
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    id : String
+    receptionCaseId : String?
+    encounterId : String?
+  }
+}
+package "billing" {
+  class "Invoice" as billing__Invoice {
+    id : String
+    appointmentId : String
+    encounterId : String?
+  }
+
+}
+package "consultation" {
+  class "ConsultationThread" as consultation__ConsultationThread {
+    appointmentId : String?
+  }
+}
+package "medical-record" {
+  class "ClinicalEncounter" as medical_record__ClinicalEncounter {
+    id : String
+    appointmentId : String
+    primaryDoctorId : String
+    patientId : String
+  }
+
+  class "EncounterAppointmentSync" as medical_record__EncounterAppointmentSync {
+    appointmentId : String
+  }
+
+}
+package "queue" {
+  class "QueueJourney" as queue__QueueJourney {
+    id : String
+    appointmentId : String
+    encounterId : String
+  }
+
+}
+
+medical_record__ClinicalEncounter "1" -- "0..*" medical_record__EncounterAppointmentSync : appointmentSyncJobs / encounter
+billing__Invoice ..> appointment__Appointment : appointmentId → id
+' services/apps/billing-service/src/billing/billing.service.ts:89
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:122
+queue__QueueJourney ..> appointment__Appointment : appointmentId → id
+' services/apps/queue-service/src/queue/queue.service.ts:20
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+queue__QueueJourney ..> medical_record__ClinicalEncounter : encounterId → id
+' services/apps/queue-service/src/queue/queue.service.ts:119
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+medical_record__ClinicalEncounter ..> appointment__Appointment : appointmentId → id
+' services/apps/medical-record-service/src/medical/medical.service.ts:83
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:177
+medical_record__EncounterAppointmentSync ..> appointment__Appointment : appointmentId → id
+' services/apps/medical-record-service/src/medical/medical.service.ts:1105
+' services/apps/medical-record-service/src/medical/doctor-identity.gateway.ts:112
+consultation__ConsultationThread ..> appointment__Appointment : appointmentId → id
+' services/apps/consultation-service/src/consultation.controller.ts:52
+' services/apps/consultation-service/src/consultation.service.ts:35
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

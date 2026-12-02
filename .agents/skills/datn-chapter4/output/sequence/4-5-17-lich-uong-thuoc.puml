@@ -1,0 +1,76 @@
+' UC-17 | 4.5.17 | Thai phụ đặt lịch uống thuốc cá nhân
+' Reviewed revision 9057d4d
+' frontend/src/modules/patient/pages/PatientMedicationSchedulePage.tsx
+' frontend/src/services/patientHealth.ts
+' services/apps/prescription-service/src/patient-medication-schedule.controller.ts
+' services/apps/prescription-service/src/patient-medication-schedule.service.ts
+' services/apps/prescription-service/src/database/prisma.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "PATIENT" as u
+boundary PatientMedicationSchedulePage as ui
+participant kong as kong
+control PatientMedicationScheduleController as api
+control ClinicalDoctorAccess as access
+control PatientMedicationScheduleService as svc
+entity PrescriptionPrismaService as db
+
+autonumber "0:"
+u -> ui : Mở lịch uống thuốc
+ui -> kong ++ : Gọi GET /api/prescriptions/medication-schedules/me
+kong -> api ++ : Chuyển GET /medication-schedules/me\nPatientMedicationScheduleController.list
+api -> access : Gọi assertPatient(auth)
+api -> svc ++ : Gọi list(patientId)
+svc -->> api -- : Trả { data }
+api -->> kong -- : Trả { data }
+kong -->> ui -- : Chuyển { data }
+u -> ui : Lưu lịch cho mục thuốc
+ui -> kong : Gọi PUT /api/prescriptions/medication-schedules/me/:itemId
+kong -> api : Chuyển PUT /medication-schedules/me/:itemId\nPatientMedicationScheduleController.save
+api -> access : Gọi assertPatient(auth)
+api -> svc : Gọi save(patientId, itemId, body)
+svc -> db : Gọi $transaction
+alt Dữ liệu và expectedVersion phù hợp
+  svc -->> api : Trả { data }
+  api -->> kong : Trả Lịch đã lưu
+  kong -->> ui : Chuyển Lịch đã lưu
+else Điều kiện không đạt
+  svc -->> api : Ném BadRequestException hoặc ConflictException
+  api -->> kong : Trả Lỗi
+  kong -->> ui : Chuyển Lỗi
+end
+@enduml

@@ -1,0 +1,85 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Sự kiện lâm sàng, thanh toán và gửi email
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 160
+skinparam ranksep 260
+left to right direction
+
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    id : String
+  }
+
+}
+package "billing" {
+  class "BillingOutboxEvent" as billing__BillingOutboxEvent {
+    id : String
+  }
+}
+package "medical-record" {
+  class "ClinicalEncounter" as medical_record__ClinicalEncounter {
+    id : String
+  }
+  class "MedicalOutbox" as medical_record__MedicalOutbox {
+    aggregateId : String
+    id : String
+  }
+}
+package "notification" {
+
+  class "NotificationEmailJob" as notification__NotificationEmailJob {
+    patientId : String
+    appointmentId : String
+    eventId : String
+    encounterId : String?
+  }
+
+}
+package "patient" {
+  class "Patient" as patient__Patient {
+    id : String
+  }
+}
+
+medical_record__MedicalOutbox ..> medical_record__ClinicalEncounter : aggregateId → id
+' services/apps/medical-record-service/src/medical/medical.service.ts:1159
+notification__NotificationEmailJob ..> patient__Patient : patientId → id
+' services/apps/notification-service/src/email/email-delivery.service.ts:44
+notification__NotificationEmailJob ..> appointment__Appointment : appointmentId → id
+' services/apps/notification-service/src/email/email-delivery.service.ts:48
+medical_record__MedicalOutbox ..> notification__NotificationEmailJob : id → eventId
+' services/apps/medical-record-service/src/medical/clinical-email-outbox.service.ts:22
+' services/apps/notification-service/src/notification.service.ts:62
+' services/apps/notification-service/src/email/email-delivery.service.ts:29
+billing__BillingOutboxEvent ..> notification__NotificationEmailJob : id → eventId
+' services/apps/billing-service/src/billing/notification-outbox.service.ts:9
+' services/libs/platform/src/outbox/notification-relay.ts:33
+' services/apps/notification-service/src/notification.service.ts:78
+' services/apps/notification-service/src/email/email-delivery.service.ts:22
+notification__NotificationEmailJob ..> medical_record__ClinicalEncounter : encounterId → id
+' services/apps/notification-service/src/email/email-delivery.service.ts:29
+' services/apps/medical-record-service/src/medical/medical.service.ts:508
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

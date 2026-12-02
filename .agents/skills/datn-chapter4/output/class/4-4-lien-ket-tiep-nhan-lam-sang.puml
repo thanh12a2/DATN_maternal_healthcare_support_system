@@ -1,0 +1,94 @@
+' Revision 9057d4d | See DOI-CHIEU-QUAN-HE.md
+@startuml
+title Tiếp nhận và hàng đợi
+hide circle
+hide empty methods
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #7ACFF4
+skinparam classBorderColor #272B2E
+skinparam classFontColor #16191B
+skinparam classAttributeFontColor #16191B
+skinparam ArrowFontSize 12
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 130
+skinparam ranksep 130
+top to bottom direction
+
+package "appointment" {
+  class "Appointment" as appointment__Appointment {
+    id : String
+    receptionCaseId : String?
+    encounterId : String?
+  }
+}
+package "billing" {
+  class "Invoice" as billing__Invoice {
+    id : String
+    appointmentId : String
+    encounterId : String?
+  }
+
+}
+package "medical-record" {
+  class "ClinicalEncounter" as medical_record__ClinicalEncounter {
+    id : String
+    appointmentId : String
+    primaryDoctorId : String
+    patientId : String
+  }
+
+}
+package "queue" {
+  class "QueueJourney" as queue__QueueJourney {
+    id : String
+    appointmentId : String
+    encounterId : String
+  }
+  class "StageTicket" as queue__StageTicket {
+    id : String
+  }
+}
+package "receptionist" {
+  class "Admission" as receptionist__Admission {
+    invoiceId : String?
+    encounterId : String?
+    queueJourneyId : String?
+    queueTicketId : String?
+  }
+  class "ReceptionCase" as receptionist__ReceptionCase {
+    id : String
+  }
+}
+
+queue__QueueJourney "1" -- "0..*" queue__StageTicket : tickets / journey
+receptionist__ReceptionCase "1" -- "0..1" receptionist__Admission : admission / receptionCase
+receptionist__Admission ..> billing__Invoice : invoiceId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:330
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:122
+receptionist__Admission ..> medical_record__ClinicalEncounter : encounterId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:390
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:177
+receptionist__Admission ..> queue__QueueJourney : queueJourneyId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:490
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+receptionist__Admission ..> queue__StageTicket : queueTicketId → id
+' services/apps/receptionist-service/src/admission/admission.service.ts:491
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
+appointment__Appointment ..> receptionist__ReceptionCase : receptionCaseId → id
+' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:79
+' services/apps/appointment-service/src/appointments/appointment.service.ts:1227
+
+legend bottom
+Nét liền · Quan hệ khai báo trong Prisma
+Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
+Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
+endlegend
+@enduml

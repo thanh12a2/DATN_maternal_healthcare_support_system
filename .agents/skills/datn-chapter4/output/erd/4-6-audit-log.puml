@@ -1,0 +1,64 @@
+' Revision 9057d4d | PostgreSQL 16 / public
+' services/prisma/audit-log/migrations/20261004090000_foundation/migration.sql
+' Defaults, FK, UNIQUE: DOI-CHIEU-SCHEMA.md
+@startuml
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam roundCorner 4
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam classBackgroundColor #F2F3F4
+skinparam classBorderColor #ACB5BD
+skinparam ArrowColor #253D50
+skinparam ArrowThickness 1.6
+skinparam linetype ortho
+skinparam nodesep 100
+skinparam ranksep 70
+top to bottom direction
+<style>
+classDiagram {
+  class {
+    FontColor #252B30
+    header {
+      FontColor #FFFFFF
+    }
+  }
+}
+</style>
+
+entity "audit_entries" as audit_log__audit_entries #header:326896 {
+  {field} id : uuid <<PK>> NOT NULL
+  {field} event_id : uuid <<UK>> NOT NULL
+  {field} event_type : character varying(120) NOT NULL
+  {field} event_version : integer NOT NULL
+  {field} source_service : character varying(80) NOT NULL
+  {field} aggregate_type : character varying(80) NOT NULL
+  {field} aggregate_id : character varying(100) NOT NULL
+  {field} actor_id : uuid NULL
+  {field} actor_type : character varying(30) NOT NULL
+  {field} action : character varying(100) NOT NULL
+  {field} result : character varying(30) NOT NULL
+  {field} patient_id : uuid NULL
+  {field} changed_fields : text[] NULL
+  {field} sensitivity : character varying(30) NOT NULL
+  {field} metadata : jsonb NULL
+  {field} payload_hash : character(64) NOT NULL
+  {field} occurred_at : timestamp(6) with time zone NOT NULL
+  {field} ingested_at : timestamp(6) with time zone NOT NULL
+}
+
+package "appointment" {
+  entity "appointment_outbox_events" as appointment__appointment_outbox_events #header:326896 {
+    {field} id : uuid <<PK>> NOT NULL
+  }
+}
+
+appointment__appointment_outbox_events ..> audit_log__audit_entries : id → event_id
+' services/apps/appointment-service/src/appointments/notification-outbox.service.ts:26
+' services/apps/audit-log-service/src/audit.service.ts:28
+' services/apps/audit-log-service/src/audit.service.ts:22
+
+@enduml

@@ -1,0 +1,95 @@
+' UC-11 | 4.5.11 | Thanh toán hóa đơn khám qua VNPAY
+' Reviewed revision 9057d4d
+' frontend/src/services/receptionDesk.ts
+' frontend/src/services/vnpayReturn.ts
+' services/apps/billing-service/src/billing/billing.controller.ts
+' services/apps/billing-service/src/billing/vnpay-ipn.service.ts
+' frontend/src/modules/receptionist/pages/ReceptionistWorkspacePage.tsx
+' frontend/src/modules/receptionist/pages/VnpayReturnPage.tsx
+' services/apps/billing-service/src/billing/billing.service.ts
+' services/apps/billing-service/src/billing/vnpay-gateway.service.ts
+' services/apps/billing-service/src/database/prisma.service.ts
+' docs/api-specs/kong.yml
+@startuml
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  GroupBackgroundColor #E9F6FC
+  GroupBorderColor #33383B
+  ParticipantPadding 16
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 245
+
+actor "RECEPTIONIST" as u
+boundary ReceptionistWorkspacePage as ui
+boundary VnpayReturnPage as ret
+participant kong as kong
+participant VNPAY as vnp
+control BillingController as api
+control BillingDomainService as svc
+control VnpayGatewayService as vgw
+control VnpayIpnService as ipn
+entity BillingPrismaService as db
+
+autonumber "0:"
+u -> ui : Chọn VNPAY
+ui -> kong ++ : Gọi POST /api/billing/invoices/:id/vnpay-attempts
+kong -> api ++ : Chuyển POST /invoices/:id/vnpay-attempts\nBillingController.createVnpayAttempt
+api -> svc ++ : Gọi createVnpayAttempt(id, d, a, k, ip)
+svc -> vgw ++ : Gọi createPaymentUrl(input)
+vgw -->> svc -- : Trả paymentUrl
+svc -> db : Gọi paymentAttempt.create(... status: PENDING)
+svc -->> api -- : Trả paymentUrl
+api -->> kong -- : Trả paymentUrl
+kong -->> ui -- : Chuyển paymentUrl
+ui -> vnp : Gọi window.location.assign(attempt.paymentUrl)
+par IPN từ VNPAY
+  vnp -> kong ++ : Gọi GET /api/payment-callbacks/vnpay/ipn
+  kong -> api ++ : Chuyển GET /ipn\nBillingController.ipn
+  api -> ipn ++ : Gọi handle(q)
+  ipn -> vgw : Gọi verifyCallbackSignature(fields)
+  ipn -> db : Gọi $transaction → kiểm tra và ghi trạng thái
+  ipn -->> api -- : Trả { RspCode, Message }
+  api -->> kong -- : Trả { RspCode, Message }
+  kong -->> vnp -- : Chuyển { RspCode, Message }
+else Browser return
+  vnp -->> ret : Trả Redirect
+  ret -> kong : Gọi GET /api/payment-callbacks/vnpay/return
+  kong -> api : Chuyển GET /return\nBillingController.vnpayReturn
+  api -> ipn : Gọi handle(q)
+  ipn -> vgw : Gọi verifyCallbackSignature(fields)
+  alt Callback hợp lệ và đủ điều kiện
+    ipn -> db : Gọi payment.create → invoice.update → paymentAttempt.update
+    ipn -->> api : Trả RspCode 00
+  else Sai chữ ký hoặc đã xử lý
+    ipn -->> api : Trả RspCode theo kết quả kiểm tra
+  end
+  api -->> kong : Trả { RspCode, Message }
+  kong -->> ret : Chuyển { RspCode, Message }
+end
+@enduml
