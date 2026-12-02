@@ -66,9 +66,4 @@ treatment_plan__TreatmentPlan ..> doctor__Doctor : authorDoctorId → id
 ' services/libs/platform/src/grpc/clinical-doctor-access.ts:83
 ' services/apps/doctor-service/src/doctors/doctor.service.ts:323
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

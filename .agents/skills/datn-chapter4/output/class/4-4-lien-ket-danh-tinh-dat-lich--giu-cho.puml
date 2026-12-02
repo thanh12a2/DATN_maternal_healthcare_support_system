@@ -59,9 +59,4 @@ appointment__SlotHold ..> doctor__Doctor : doctorId → id
 ' services/apps/appointment-service/src/appointments/appointment.service.ts:491
 ' services/apps/appointment-service/src/appointments/appointment.service.ts:685
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

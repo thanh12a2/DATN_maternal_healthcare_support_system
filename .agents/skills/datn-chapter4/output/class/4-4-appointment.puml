@@ -132,9 +132,4 @@ appointment__AppointmentIdempotencyRecord ..> appointment__Appointment : resourc
 appointment__AppointmentAuditLog ..> appointment__Appointment : resourceId → id
 ' services/apps/appointment-service/src/appointments/appointment.service.ts:1513
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

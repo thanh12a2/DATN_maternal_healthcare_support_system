@@ -82,9 +82,4 @@ billing__Invoice ..> appointment__Appointment : appointmentId → id
 billing__InvoiceLine ..> appointment__Appointment : sourceReferenceId → id [APPOINTMENT_SNAPSHOT]
 ' services/apps/billing-service/src/billing/billing.service.ts:130
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

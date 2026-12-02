@@ -146,9 +146,4 @@ billing__BillingOutboxEvent ..> notification__NotificationEmailJob : id → even
 ' services/apps/notification-service/src/notification.service.ts:78
 ' services/apps/notification-service/src/email/email-delivery.service.ts:22
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

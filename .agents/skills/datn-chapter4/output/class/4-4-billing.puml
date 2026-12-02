@@ -124,9 +124,4 @@ billing__Invoice "1" -- "0..1" billing__Payment : payment / invoice
 billing__Invoice "1" -- "0..*" billing__PaymentAttempt : paymentAttempts / invoice
 billing__Invoice "1" -- "0..*" billing__CreditApproval : credits / invoice
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

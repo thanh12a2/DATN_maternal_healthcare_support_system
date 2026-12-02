@@ -55,9 +55,4 @@ appointment__AppointmentOutboxEvent ..> audit_log__AuditEntry : id → eventId
 ' services/apps/audit-log-service/src/audit.service.ts:28
 ' services/apps/audit-log-service/src/audit.service.ts:22
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

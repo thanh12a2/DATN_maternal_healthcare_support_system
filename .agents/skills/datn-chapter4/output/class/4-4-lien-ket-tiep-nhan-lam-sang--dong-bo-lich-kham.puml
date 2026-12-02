@@ -84,9 +84,4 @@ consultation__ConsultationThread ..> appointment__Appointment : appointmentId �
 ' services/apps/consultation-service/src/consultation.controller.ts:52
 ' services/apps/consultation-service/src/consultation.service.ts:35
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

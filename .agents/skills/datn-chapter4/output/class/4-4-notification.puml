@@ -178,9 +178,4 @@ notification__NotificationEmailJob ..> medical_record__ClinicalEncounter : encou
 ' services/apps/notification-service/src/email/email-delivery.service.ts:29
 ' services/apps/medical-record-service/src/medical/medical.service.ts:508
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

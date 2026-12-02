@@ -128,9 +128,4 @@ prescription__PatientMedicationSchedule ..> patient__Patient : patientId → id
 ' services/apps/prescription-service/src/patient-medication-schedule.service.ts:60
 ' services/libs/platform/src/grpc/clinical-doctor-access.ts:35
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

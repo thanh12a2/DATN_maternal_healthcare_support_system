@@ -99,9 +99,4 @@ appointment__Appointment ..> catalog__MedicalService : serviceId → id
 ' services/apps/appointment-service/src/appointments/appointment.service.ts:769
 ' services/apps/appointment-service/src/appointments/dependency.gateway.ts:138
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

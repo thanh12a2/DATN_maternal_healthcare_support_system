@@ -87,9 +87,4 @@ billing__Payment ..> billing__ReceptionWorkSignalOutbox : trigger / payments
 ' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql:19
 ' services/prisma/billing/migrations/20261109120000_reception_work_signals/migration.sql:10
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

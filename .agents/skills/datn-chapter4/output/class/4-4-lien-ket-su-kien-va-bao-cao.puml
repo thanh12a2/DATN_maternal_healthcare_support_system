@@ -62,9 +62,4 @@ appointment__AppointmentOutboxEvent ..> reporting__ConsumedEvent : id → eventI
 ' services/apps/reporting-service/src/reporting.service.ts:36
 ' services/apps/reporting-service/src/reporting.service.ts:25
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

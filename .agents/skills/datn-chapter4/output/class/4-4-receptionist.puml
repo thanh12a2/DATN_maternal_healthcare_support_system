@@ -239,9 +239,4 @@ receptionist__ReceptionIdempotencyRecord ..> receptionist__Receptionist : resour
 ' services/apps/receptionist-service/src/receptionists/receptionists.service.ts:269
 ' services/apps/receptionist-service/src/receptionists/receptionists.service.ts:290
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

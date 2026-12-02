@@ -113,9 +113,4 @@ queue__QueueJourney ..> appointment__Appointment : appointmentId → id
 ' services/apps/queue-service/src/queue/queue.service.ts:20
 ' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:240
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

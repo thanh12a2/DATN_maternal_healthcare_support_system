@@ -97,9 +97,4 @@ medical_record__MedicalOutbox ..> notification__NotificationEmailJob : id → ev
 ' services/apps/notification-service/src/notification.service.ts:62
 ' services/apps/notification-service/src/email/email-delivery.service.ts:29
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

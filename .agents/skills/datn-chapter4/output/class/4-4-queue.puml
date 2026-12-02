@@ -136,9 +136,4 @@ queue__QueueJourney ..> medical_record__ClinicalEncounter : encounterId → id
 queue__QueueAudit ..> queue__StageTicket : ticketId → id
 ' services/apps/queue-service/src/queue/queue.service.ts:29
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

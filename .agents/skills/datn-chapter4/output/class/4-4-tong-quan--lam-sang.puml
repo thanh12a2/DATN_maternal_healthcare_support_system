@@ -70,9 +70,4 @@ billing__Invoice ..> medical_record__ClinicalEncounter : encounterId → id
 ' services/apps/billing-service/src/billing/billing.service.ts:612
 ' services/apps/billing-service/src/billing/billing.service.ts:602
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

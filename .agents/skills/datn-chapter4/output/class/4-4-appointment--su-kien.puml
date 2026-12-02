@@ -117,9 +117,4 @@ appointment__AppointmentOutboxEvent ..> notification__NotificationPendingEvent :
 ' services/apps/notification-service/src/notification.service.ts:71
 ' services/apps/notification-service/src/notification.service.ts:83
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

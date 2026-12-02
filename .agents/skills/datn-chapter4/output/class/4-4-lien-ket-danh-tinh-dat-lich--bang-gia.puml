@@ -51,9 +51,4 @@ catalog__BasePrice ..> appointment__Appointment : id → basePriceId
 ' services/apps/service-catalog-service/src/grpc/catalog-grpc.controller.ts:96
 ' services/apps/appointment-service/src/appointments/appointment.service.ts:830
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

@@ -87,9 +87,4 @@ billing__InvoiceLine ..> medical_record__ClinicalServiceOrder : sourceReferenceI
 ' services/apps/billing-service/src/billing/billing.service.ts:621
 ' services/apps/billing-service/src/billing/billing.service.ts:722
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

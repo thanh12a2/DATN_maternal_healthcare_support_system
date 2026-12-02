@@ -96,9 +96,4 @@ patient__Patient ..> auth__Account : authAccountId → id
 ' services/apps/auth-service/src/tokens/access-token.service.ts:38
 ' services/apps/patient-service/src/auth/jwt-verifier.service.ts:57
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

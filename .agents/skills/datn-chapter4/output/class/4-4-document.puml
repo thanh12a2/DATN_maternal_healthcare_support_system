@@ -78,9 +78,4 @@ document__Document ..> medical_record__ClinicalEncounter : ownerId → id [ENCOU
 ' services/apps/document-service/src/document.service.ts:255
 ' services/apps/document-service/src/document.service.ts:278
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

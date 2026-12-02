@@ -117,9 +117,4 @@ doctor__Doctor "1" -- "0..*" doctor__DoctorLeaveRequest : leaveRequests / doctor
 doctor__DoctorSchedule "1" -- "0..*" doctor__DoctorLeaveRequest : leaveRequests / schedule
 doctor__DoctorAvailability "0..1" -- "0..1" doctor__DoctorLeaveRequest : leaveRequest / availability
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

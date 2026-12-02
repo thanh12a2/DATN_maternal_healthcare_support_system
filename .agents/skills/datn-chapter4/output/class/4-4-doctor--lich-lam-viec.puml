@@ -107,9 +107,4 @@ doctor__ClinicRoom "0..1" -left- "0..*" doctor__DoctorAvailability : availabilit
 doctor__Doctor "1" -right- "0..*" doctor__DoctorSchedule : schedules / doctor
 doctor__Doctor "1" -down- "0..*" doctor__DoctorAvailability : availabilities / doctor
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

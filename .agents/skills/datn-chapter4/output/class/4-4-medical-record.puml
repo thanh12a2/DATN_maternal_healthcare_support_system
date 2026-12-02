@@ -168,9 +168,4 @@ medical_record__ClinicalFileUploadLock ..> medical_record__ClinicalEncounter : e
 ' services/apps/medical-record-service/src/medical/medical.service.ts:1134
 ' services/apps/medical-record-service/src/medical/medical.service.ts:1135
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

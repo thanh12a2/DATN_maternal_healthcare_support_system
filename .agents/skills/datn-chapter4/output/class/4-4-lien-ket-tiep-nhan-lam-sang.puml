@@ -86,9 +86,4 @@ appointment__Appointment ..> receptionist__ReceptionCase : receptionCaseId → i
 ' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:79
 ' services/apps/appointment-service/src/appointments/appointment.service.ts:1227
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

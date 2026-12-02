@@ -104,9 +104,4 @@ medical_record__ClinicalEncounter ..> patient__Patient : patientId → id
 ' services/apps/receptionist-service/src/admission/admission-grpc.gateway.ts:181
 ' services/apps/medical-record-service/src/medical/medical.service.ts:83
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml

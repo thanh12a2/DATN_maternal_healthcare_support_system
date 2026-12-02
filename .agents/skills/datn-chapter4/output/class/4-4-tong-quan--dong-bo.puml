@@ -68,9 +68,4 @@ medical_record__EncounterAppointmentSync ..> appointment__Appointment : appointm
 ' services/apps/medical-record-service/src/medical/medical.service.ts:1105
 ' services/apps/medical-record-service/src/medical/doctor-identity.gateway.ts:112
 
-legend bottom
-Nét liền · Quan hệ khai báo trong Prisma
-Nét đứt · Tham chiếu, luồng dữ liệu hoặc trigger đã đối chiếu
-Nguồn liên kết trong DOI-CHIEU-QUAN-HE.md
-endlegend
 @enduml
