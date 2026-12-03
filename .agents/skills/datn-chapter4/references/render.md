@@ -1,6 +1,6 @@
 # Render và kiểm tra hình
 
-Mỗi tệp `.puml` dùng UTF-8 và có một cặp `@startuml` / `@enduml`. Sao chép các thiết lập từ mẫu vào từng tệp để có thể mở độc lập trong trình sửa mã sơ đồ. Đặt caption dưới hình trong Word và ghi lại trong danh mục hình.
+Mỗi tệp `.puml` dùng UTF-8 không BOM và có một cặp `@startuml` / `@enduml`. Để import biểu đồ tuần tự, đặt `@startuml` ngay tại dòng đầu tiên, chú thích ở các dòng tiếp theo và `@enduml` trên dòng nội dung cuối cùng. Sao chép các thiết lập từ mẫu vào từng tệp để có thể mở độc lập trong trình sửa mã sơ đồ. Đặt caption dưới hình trong Word và ghi lại trong danh mục hình.
 
 ## Render cục bộ
 
@@ -41,7 +41,7 @@ if ($taskSvg.Count) {
 ## Bố cục đường nối
 
 - **Class và ERD.** Căn lớp hoặc bảng theo hàng/cột trong nhóm sở hữu và chọn hướng đọc nhất quán. Đặt các thực thể liên quan gần nhau, chừa khoảng trống giữa các nhóm. Mỗi đường nối chỉ đi ngang hoặc dọc, gấp góc 90°, dùng lối đi và điểm bám riêng kể cả khi nhiều quan hệ có chung hai đầu. Dời ô hoặc nới khoảng cách để loại bỏ đoạn đi trùng, điểm giao cắt và đoạn xuyên qua ô khác. Đặt nhãn, bội số và ký hiệu đầu nối sát quan hệ tương ứng, chừa khoảng trống để đọc.
-- **Tuần tự.** Xếp các lifeline theo luồng gọi chính. Mỗi thông điệp có hàng riêng theo thứ tự thực thi. Chừa chỗ cho đầu mũi tên, self-message, nhãn và khung nhánh. Khi tách một luồng dài, giữ mã use case và dẫn liên kết giữa các hình theo thứ tự.
+- **Tuần tự.** Xếp các lifeline theo luồng gọi chính. Mỗi thông điệp có hàng riêng theo thứ tự thực thi. Chừa chỗ cho đầu mũi tên, self-message và nhãn. Ghi điều kiện ngắn trên thông điệp và trình bày các nhánh theo [skill biểu đồ tuần tự](../../datn-vp-sequence/SKILL.md). Khi tách một luồng dài, giữ mã use case và dẫn liên kết giữa các hình theo thứ tự.
 - **Hình nhiều quan hệ.** Nếu đổi vị trí, hướng hoặc khoảng cách vẫn còn điểm giao cắt, tách hình theo phân hệ hoặc luồng nghiệp vụ và liên kết các hình trong danh mục. Kiểm tra bộ hình chi tiết vẫn thể hiện đủ quan hệ, hướng, bội số và đầu nối đã đối chiếu từ code.
 
 ## Kiểm tra đầu ra
