@@ -77,7 +77,7 @@ export function buildLandingDocument(data: LandingData) {
     landingFooterStyles,
     'html,body{scrollbar-width:none;-ms-overflow-style:none}::-webkit-scrollbar{display:none}',
     'main>section:not(#hero)>:not(.orn){width:min(calc(100% - 40px),1340px);max-width:1340px;margin-left:auto!important;margin-right:auto!important}#lienhe>.ta-footer .ta-footer__inner{width:min(calc(100% - 40px),1340px);max-width:1340px}',
-    '#about .about-intro{width:min(calc(100% - 40px),1100px);max-width:1100px;margin:0 auto 2rem;text-align:left}#about .about-intro .abh{text-transform:none;font-size:46px;line-height:1.15;margin:0 0 1rem;max-width:none}#about .about-content-stack{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(1.5rem,4vw,4rem);width:min(calc(100% - 40px),1340px);max-width:1340px;margin:0 auto}#about .avis{width:100%;margin:0;padding-bottom:2rem}#about .am{aspect-ratio:5/4}#about .about-copy{min-width:0}#about .about-copy .p{width:100%;max-width:none!important;margin:0 0 1rem!important;font-size:clamp(1rem,1.15vw,1.2rem);line-height:1.65}#about>.atx{width:min(calc(100% - 40px),1340px);max-width:1340px;margin:2rem auto 0}#about>.atx .ag4{margin-top:0}#about .ac p{font-size:16px!important;color:#26394d!important;line-height:1.6!important}@media(max-width:900px){#about .about-content-stack{grid-template-columns:minmax(0,1fr)}#about .avis{width:min(100%,700px);margin-inline:auto}#about .about-intro{width:min(calc(100% - 40px),800px)}}',
+    '#about .about-intro{width:min(calc(100% - 40px),1100px);max-width:1100px;margin:0 auto 2rem;text-align:left}#about .about-intro .abh{text-transform:none;font-size:46px;line-height:1.15;margin:0 0 1rem;max-width:none}#about .about-content-stack{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(1.5rem,4vw,4rem);width:min(calc(100% - 40px),1340px);max-width:1340px;margin:0 auto}#about .avis{width:100%;margin:0;padding-bottom:2rem}#about .am{aspect-ratio:5/4}#about .about-copy{min-width:0}#about .about-copy .p{width:100%;max-width:none!important;margin:0 0 1rem!important;font-size:clamp(1rem,1.15vw,1.2rem);line-height:1.65;color:#475569!important}#about>.atx{width:min(calc(100% - 40px),1340px);max-width:1340px;margin:2rem auto 0}#about>.atx .ag4{margin-top:0}#about .ac p{font-size:16px!important;color:#475569!important;line-height:1.6!important}@media(max-width:900px){#about .about-content-stack{grid-template-columns:minmax(0,1fr)}#about .avis{width:min(100%,700px);margin-inline:auto}#about .about-intro{width:min(calc(100% - 40px),800px)}}',
   ].join('\n');
   doc.head.append(style);
   const about = doc.querySelector<HTMLElement>('#about');
@@ -94,7 +94,19 @@ export function buildLandingDocument(data: LandingData) {
     const aboutImage = aboutLayout.querySelector('.avis');
     const copy = doc.createElement('div');
     copy.className = 'about-copy';
-    aboutText.querySelectorAll<HTMLElement>(':scope > .p').forEach((paragraph) => copy.append(paragraph));
+    const aboutParagraphs = [
+      'Tâm An mở cửa năm 2011 với một căn phòng nhỏ, hai bác sĩ và một niềm tin giản dị: người đến khám nên được lắng nghe trước khi được chẩn đoán. Những ngày đầu, chúng tôi chưa có nhiều thiết bị hay không gian rộng rãi, nhưng mỗi mẹ bầu bước vào đều được ngồi xuống, được hỏi han và được kể hết câu chuyện của mình.',
+      'Hơn mười lăm năm sau, chúng tôi vẫn giữ nguyên tinh thần đó, chỉ là có thêm nhiều bác sĩ, nhiều thiết bị và nhiều gia đình tin tưởng hơn. Đội ngũ bác sĩ chuyên khoa cùng điều dưỡng tận tâm luôn sẵn sàng đồng hành với mẹ qua từng giai đoạn, từ chăm sóc thai kỳ, sinh nở đến theo dõi sức khỏe cho bé những năm đầu đời.',
+      'Mỗi buổi khám đều dành đủ thời gian để bạn hỏi hết những điều còn băn khoăn. Kết quả được giải thích dễ hiểu, gần gũi, và kế hoạch chăm sóc được xây dựng cùng bạn, phù hợp với hoàn cảnh và mong muốn của riêng gia đình mình.',
+      'Với chúng tôi, một buổi khám tốt không chỉ là có chẩn đoán chính xác, mà còn là khi bạn rời đi với cảm giác nhẹ lòng và biết rõ bước tiếp theo cần làm.',
+    ];
+    const existingParagraphs = Array.from(aboutText.querySelectorAll<HTMLElement>(':scope > .p'));
+    aboutParagraphs.forEach((text, index) => {
+      const paragraph = existingParagraphs[index] ?? doc.createElement('p');
+      paragraph.className = 'p';
+      paragraph.textContent = text;
+      copy.append(paragraph);
+    });
     if (aboutImage) contentStack.append(aboutImage);
     contentStack.append(copy);
     aboutLayout.replaceWith(intro, contentStack);
@@ -114,6 +126,18 @@ export function buildLandingDocument(data: LandingData) {
     .querySelector('#hero')!
     .insertAdjacentHTML('afterend', '<div id="patient-summary"></div>');
   doc.querySelector('.vs')?.remove();
+  const journeyEyebrow = doc.querySelector<HTMLElement>('#hk .eb');
+  if (journeyEyebrow) {
+    journeyEyebrow.textContent = 'HÀNH TRÌNH THĂM KHÁM';
+    journeyEyebrow.removeAttribute('data-r');
+    journeyEyebrow.remove();
+  }
+  doc.querySelector('#bs > .eb')?.remove();
+  doc.querySelector('#bs #row + .p')?.remove();
+  doc.querySelector('#bs .cap')?.insertAdjacentHTML(
+    'beforeend',
+    '<a class="doctor-list-link doctor-list-link--caption" href="/bac-si">Xem danh sách bác sĩ</a>',
+  );
   doc.querySelector('#spec .p')!.textContent =
     'Khám phá các chuyên khoa và tìm hiểu dịch vụ chăm sóc phù hợp với bạn.';
   doc.querySelector('#bs')?.removeAttribute('data-theme-s');
@@ -127,10 +151,6 @@ export function buildLandingDocument(data: LandingData) {
         temp.querySelector('h3')!.textContent = s.name;
         temp.querySelector('small')!.textContent =
           s.description || 'Tìm hiểu chuyên khoa';
-        temp.querySelector('.ag-n')!.textContent = String(i + 1).padStart(
-          2,
-          '0',
-        );
         const media = temp.querySelector<HTMLElement>('.ag-m')!;
         const cover = specialtyImage(s.code) || '/images/pregnancy-7089337.jpg';
         media.style.backgroundImage = 'url("' + cover + '"), url("/images/pregnancy-7089337.jpg")';
@@ -187,12 +207,6 @@ export function buildLandingDocument(data: LandingData) {
     .insertAdjacentHTML(
       'beforeend',
       '<a class="live-link" href="/dich-vu">Xem tất cả dịch vụ →</a>',
-    );
-  doc
-    .querySelector('#bs')!
-    .insertAdjacentHTML(
-      'beforeend',
-      '<a class="live-link" href="/bac-si">Xem danh sách bác sĩ →</a>',
     );
   const fallbackDoctors = doc.createElement('div');
   fallbackDoctors.className = 'landing-doctor-fallback';
@@ -276,6 +290,10 @@ export function buildLandingDocument(data: LandingData) {
       'href="/dat-lich">Đặt lịch khám</a></div>',
     );
     code = code.replace(
+      'el.appendChild(wr);',
+      `wr.querySelector('.dri').insertAdjacentHTML('beforeend','<a class="doctor-list-link" href="/bac-si">Xem danh sách bác sĩ</a>');el.appendChild(wr);`,
+    );
+    code = code.replace(
       /wr\.querySelector\('\.dbk'\)\.addEventListener\('click',function\(e\)\{.*?\}\);/,
       "wr.querySelector('.dbk').addEventListener('click',function(){op=-1});",
     );
@@ -283,6 +301,10 @@ export function buildLandingDocument(data: LandingData) {
       "p.addEventListener('click',function(){if(act",
       "p.addEventListener('click',function(e){if(e.target.closest('a'))return;if(act",
     );
+    // The homepage no longer includes the testimonials section; keep its
+    // shared initializer safe when the optional marquee mount is absent.
+    code = code.replace('mt.innerHTML=h+h;', 'if(mt)mt.innerHTML=h+h;');
+    code = code.replace('if(!reduce){var tw=gsap.to(mt,', 'if(!reduce&&mt){var tw=gsap.to(mt,');
     if (data.specialties.length === 1)
       code = code.replace('gr=(r*(n-1))/(1-r)', 'gr=1');
     code = code
@@ -299,5 +321,15 @@ export function buildLandingDocument(data: LandingData) {
   const journey = doc.createElement('script');
   journey.textContent = journeyScript;
   doc.body.append(journey);
+  // Remove the four homepage sections requested: featured services, reasons
+  // to choose Tâm An, pregnancy journey, and customer testimonials.
+  for (const sectionId of ['dv', 'why', 'ts', 'fb']) {
+    doc.getElementById(sectionId)?.remove();
+  }
+  const journeySection = doc.getElementById('hk');
+  const specialtiesSection = doc.getElementById('spec');
+  if (journeySection && specialtiesSection) {
+    specialtiesSection.before(journeySection);
+  }
   return '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
 }

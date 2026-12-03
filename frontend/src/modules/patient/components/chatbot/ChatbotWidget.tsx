@@ -42,9 +42,14 @@ function safeMarkdownUrl(value: string): string {
   }
 }
 
-function removeCitationMarkers(text: string): string {
-  return text
-    .replace(/[ \t]*\[\d+\]/g, '')
+function removeCitationMarkers(text: string, citations: ChatbotMessage['citations'] = []): string {
+  const markers = [...new Set(
+    (citations ?? [])
+      .map((citation) => citation.marker)
+      .filter((marker) => /^\[\d+\]$/.test(marker)),
+  )];
+  const answer = markers.reduce((value, marker) => value.split(marker).join(''), text);
+  return answer
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -229,8 +234,6 @@ export function ChatbotWidget({ open, onClose, userId = null, accessToken = null
 
   if (!open) return null;
 
-  console.log('[ChatbotWidget] Rendering popup, open is true');
-
   return (
     <div
       className="chatbot-widget"
@@ -358,7 +361,7 @@ export function ChatbotWidget({ open, onClose, userId = null, accessToken = null
                   urlTransform={safeMarkdownUrl}
                   components={markdownComponents}
                 >
-                  {removeCitationMarkers(msg.text)}
+                  {removeCitationMarkers(msg.text, msg.citations)}
                 </ReactMarkdown>
               </div>
               <time className="chatbot-msg-time">
