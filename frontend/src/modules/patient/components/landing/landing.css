@@ -1399,6 +1399,14 @@ body > nav > #patient-actions { order: 2; margin-left: 0; }
   align-items: flex-end;
 }
 
+.ag-l .ag-b {
+  display: none !important;
+}
+
+.ag-p.on .ag-o {
+  display: none !important;
+}
+
 .ag-t {
   display: block;
   flex: 1 1 auto;
@@ -1406,20 +1414,22 @@ body > nav > #patient-actions { order: 2; margin-left: 0; }
   max-height: 100%;
   overflow-y: auto;
   overflow-wrap: anywhere;
+  container-type: inline-size;
 }
 
 .ag-p.on .ag-t { pointer-events: auto; }
 
 .ag-t h3 {
-  font-size: 2.2rem !important;
+  font-size: clamp(1.2rem, 6cqw, 2.2rem) !important;
   font-weight: 850 !important;
-  line-height: 1.08;
+  line-height: 1.2;
+  padding-top: 0.08em;
   letter-spacing: -0.015em !important;
   text-shadow: 0 2px 16px rgba(0, 0, 0, 0.7) !important;
 }
 
 .ag-t small {
-  font-size: 1.15rem !important;
+  font-size: clamp(0.85rem, 3.1cqw, 1.15rem) !important;
   white-space: normal;
   line-height: 1.4;
   opacity: 0.95 !important;
@@ -1430,13 +1440,13 @@ body > nav > #patient-actions { order: 2; margin-left: 0; }
   display: inline-flex !important;
   align-items: center !important;
   gap: 6px !important;
-  padding: 8px 18px !important;
+  padding: clamp(6px, 1.6cqw, 8px) clamp(12px, 3.6cqw, 18px) !important;
   border-radius: 999px !important;
   background: rgba(255, 255, 255, 0.92) !important;
   backdrop-filter: blur(8px) !important;
   color: #07376e !important;
   font-weight: 750 !important;
-  font-size: 0.95rem !important;
+  font-size: clamp(0.78rem, 2.7cqw, 0.95rem) !important;
   text-decoration: none !important;
   margin-top: 14px !important;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
@@ -1532,7 +1542,8 @@ body > nav > #patient-actions { order: 2; margin-left: 0; }
 }
 
 .ag-o {
-  background: linear-gradient(180deg, transparent 40%, rgba(6, 0, 16, 0.82) 100%) !important;
+  display: none !important;
+  background: none !important;
 }
 
 .cc {
