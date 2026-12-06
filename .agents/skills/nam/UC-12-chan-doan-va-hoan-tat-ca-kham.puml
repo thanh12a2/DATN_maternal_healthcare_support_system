@@ -1,0 +1,290 @@
+@startuml
+' mvp · 2144b7a3991fbf6b39b23348517e90641267c47e
+' Ca minh họa có chẩn đoán, đơn mới, lời dặn riêng và ngày tái khám; danh mục thuốc đã nạp khi mở ca.
+' frontend/src/modules/doctor/components/DoctorConsultationDetail.tsx:558,635,1020; DoctorClinicalOrders.tsx:153,203,249,274,393,460; MedicalReportModal.tsx:53
+' services/apps/medical-record-service/src/medical/medical.service.ts:462,492,682,1029
+' services/apps/prescription-service/src/prescription.controller.ts:88,161; prescription.service.ts:35,142
+' services/apps/treatment-plan-service/src/treatment.controller.ts:60,98; treatment.service.ts:81,160
+' services/apps/document-service/src/document.service.ts:252; document.controller.ts:58,89
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontColor #202427
+skinparam sequenceMessageAlign center
+skinparam sequence {
+  ArrowColor #202427
+  LifeLineBorderColor #53595D
+  LifeLineBackgroundColor #7ACFF4
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+}
+' Kong: docs/api-specs/kong.yml · Vite: frontend/vite.config.ts
+title UC-12 – Bác sĩ chẩn đoán và hoàn tất ca khám
+actor "Bác sĩ" as a #7ACFF4
+boundary "DoctorConsultationDetail.tsx" as visit #7ACFF4
+boundary "DoctorClinicalOrders.tsx" as ord #7ACFF4
+boundary "MedicalReportModal.tsx" as pdf #7ACFF4
+control "API Gateway (Kong)" as gw #7ACFF4
+control "MedicalController" as mc #7ACFF4
+control "MedicalDomainService" as ms #7ACFF4
+control "AppointmentSyncService" as sync #7ACFF4
+control "PrescriptionController" as rx #7ACFF4
+control "PrescriptionService" as rs #7ACFF4
+control "TreatmentController" as tc #7ACFF4
+control "TreatmentService" as ts #7ACFF4
+control "DocumentController" as dc #7ACFF4
+control "DocumentService" as ds #7ACFF4
+autonumber 1 1 "0:"
+a -> visit : Nhập chẩn đoán
+activate visit
+' POST /api/medical-records/encounters/{id}/diagnoses -> POST /encounters/{id}/diagnoses
+visit -> gw : Gọi lưu chẩn đoán
+activate gw
+gw -> mc : Chuyển POST /encounters/{id}/diagnoses
+activate mc
+mc -> ms : Gọi addDiagnosis()
+activate ms
+ms -> ms : doctorClinicalWrite()
+ms -->> mc : Trả về
+deactivate ms
+mc -->> gw : Trả về
+deactivate mc
+gw -->> visit : Chuyển phản hồi
+deactivate gw
+visit -->> a : Hiển thị trạng thái đã lưu
+deactivate visit
+a -> ord : Chọn “Thêm thuốc”
+activate ord
+ord -->> a : Hiển thị biểu mẫu
+deactivate ord
+a -> ord : Tìm thuốc
+activate ord
+ord -->> a : Hiển thị danh sách thuốc
+deactivate ord
+a -> ord : Chọn thuốc
+activate ord
+ord -->> a : Hiển thị cách dùng gợi ý
+deactivate ord
+a -> ord : Nhập cách dùng
+activate ord
+deactivate ord
+a -> ord : Chọn “Thêm vào đơn”
+activate ord
+' POST /api/prescriptions -> POST /
+ord -> gw : Gọi tạo đơn nháp
+activate gw
+gw -> rx : Chuyển POST /
+activate rx
+rx -> rs : Gọi createRest()
+activate rs
+rs -> rs : resolveItems()
+rs -->> rx : Trả về
+deactivate rs
+rx -->> gw : Trả đơn nháp
+deactivate rx
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+' GET /api/prescriptions?encounterId={id} -> GET /
+ord -> gw : Gọi lấy đơn thuốc
+activate gw
+gw -> rx : Chuyển GET /
+activate rx
+rx -->> gw : Trả thuốc trong đơn
+deactivate rx
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+ord -->> a : Hiển thị đơn nháp
+deactivate ord
+a -> ord : Chọn “Thêm dặn dò riêng”
+activate ord
+ord -->> a : Hiển thị biểu mẫu
+deactivate ord
+a -> ord : Nhập lời dặn
+activate ord
+deactivate ord
+a -> ord : Chọn “Thêm dặn dò”
+activate ord
+' POST /api/treatment-plans -> POST /
+ord -> gw : Gọi tạo kế hoạch
+activate gw
+gw -> tc : Chuyển POST /
+activate tc
+tc -> ts : Gọi createRest()
+activate ts
+ts -->> tc : Trả về
+deactivate ts
+tc -->> gw : Trả kế hoạch
+deactivate tc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+' GET /api/treatment-plans?encounterId={id} -> GET /
+ord -> gw : Gọi lấy kế hoạch
+activate gw
+gw -> tc : Chuyển GET /
+activate tc
+tc -->> gw : Trả lời dặn
+deactivate tc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+ord -->> a : Hiển thị lời dặn
+deactivate ord
+a -> ord : Chọn ngày tái khám
+activate ord
+ord -->> a : Hiển thị ngày đã chọn
+' PATCH /api/treatment-plans/{id} -> PATCH /{id}
+ord -> gw : Gọi lưu ngày tái khám
+activate gw
+gw -> tc : Chuyển PATCH /{id}
+activate tc
+tc -> ts : Gọi updateRest()
+activate ts
+ts -->> tc : Trả về
+deactivate ts
+tc -->> gw : Trả về
+deactivate tc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+' GET /api/treatment-plans?encounterId={id} -> GET /
+ord -> gw : Gọi lấy kế hoạch
+activate gw
+gw -> tc : Chuyển GET /
+activate tc
+tc -->> gw : Trả ngày tái khám
+deactivate tc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+deactivate ord
+a -> visit : Chọn “Hoàn tất ca khám”
+activate visit
+visit -->> a : Hiển thị hộp xác nhận
+deactivate visit
+a -> visit : Chọn “Hoàn tất”
+activate visit
+' GET /api/medical-records/encounters/{id} -> GET /encounters/{id}
+visit -> gw : Gọi lấy hồ sơ
+activate gw
+gw -> mc : Chuyển GET /encounters/{id}
+activate mc
+mc -->> gw : Trả trạng thái ca
+deactivate mc
+gw -->> visit : Chuyển phản hồi
+deactivate gw
+' GET /api/prescriptions?encounterId={id} -> GET /
+visit -> gw : Gọi lấy đơn thuốc
+activate gw
+gw -> rx : Chuyển GET /
+activate rx
+rx -->> gw : Trả đơn nháp
+deactivate rx
+gw -->> visit : Chuyển phản hồi
+deactivate gw
+' POST /api/prescriptions/{id}/issue -> POST /{id}/issue
+visit -> gw : Gọi phát hành đơn
+activate gw
+gw -> rx : Chuyển POST /{id}/issue
+activate rx
+rx -> rs : Gọi issueRest()
+activate rs
+rs -->> rx : Trả về
+deactivate rs
+rx -->> gw : Trả đơn đã phát hành
+deactivate rx
+gw -->> visit : Chuyển phản hồi
+deactivate gw
+' POST /api/medical-records/encounters/{id}/ready-for-review -> POST /encounters/{id}/ready-for-review
+visit -> gw : Gọi chuyển ca sang chờ duyệt
+activate gw
+gw -> mc : Chuyển POST /encounters/{id}/ready-for-review
+activate mc
+mc -> ms : Gọi ready()
+activate ms
+ms -> ms : assertDoctorAssigned()
+ms -> ms : transition()
+ms -->> mc : Trả về
+deactivate ms
+mc -->> gw : Trả trạng thái ca
+deactivate mc
+gw -->> visit : Chuyển phản hồi
+deactivate gw
+' POST /api/medical-records/encounters/{id}/finalize -> POST /encounters/{id}/finalize
+visit -> gw : Gọi hoàn tất ca
+activate gw
+gw -> mc : Chuyển POST /encounters/{id}/finalize
+activate mc
+mc -> ms : Gọi finalize()
+activate ms
+ms -> ms : assertDoctorAssigned()
+ms -> ms ++ : transition()
+ms ->> sync : Gọi flush()
+deactivate ms
+ms -->> mc : Trả về
+deactivate ms
+mc -->> gw : Trả ca đã hoàn tất
+deactivate mc
+gw -->> visit : Chuyển phản hồi
+deactivate gw
+visit -->> a : Hiển thị “Đã hoàn tất ca khám”
+visit -> visit : buildReportPayload()
+' GET /api/medical-records/encounters/{id} -> GET /encounters/{id}
+visit -> gw : Gọi lấy hồ sơ
+activate gw
+gw -> mc : Chuyển GET /encounters/{id}
+activate mc
+mc -->> gw : Trả hồ sơ
+deactivate mc
+gw -->> visit : Chuyển phản hồi
+deactivate gw
+' GET /api/prescriptions?encounterId={id} -> GET /
+visit -> gw : Gọi lấy đơn thuốc
+activate gw
+gw -> rx : Chuyển GET /
+activate rx
+rx -->> gw : Trả đơn thuốc
+deactivate rx
+gw -->> visit : Chuyển phản hồi
+deactivate gw
+' GET /api/treatment-plans?encounterId={id} -> GET /
+visit -> gw : Gọi lấy kế hoạch
+activate gw
+gw -> tc : Chuyển GET /
+activate tc
+tc -->> gw : Trả kế hoạch
+deactivate tc
+gw -->> visit : Chuyển phản hồi
+deactivate gw
+' POST /api/documents/encounter-reports -> POST /encounter-reports
+visit -> gw : Gọi tạo phiếu kết quả
+activate gw
+gw -> dc : Chuyển POST /encounter-reports
+activate dc
+dc -> ds : Gọi generateEncounterReportRest()
+activate ds
+ds -->> dc : Trả về
+deactivate ds
+dc -->> gw : Trả mã phiếu
+deactivate dc
+gw -->> visit : Chuyển phản hồi
+deactivate gw
+visit -> pdf : Mở phiếu
+activate pdf
+deactivate visit
+' GET /api/documents/{id}/content?format=pdf -> GET /api/documents/{id}/content
+pdf -> gw : Gọi lấy tệp PDF
+activate gw
+gw -> dc : Chuyển GET /api/documents/{id}/content
+activate dc
+dc -> ds : Gọi getContent()
+activate ds
+ds -> ds : authorizeDocument()
+ds -->> dc : Trả về
+deactivate ds
+dc -->> gw : Trả tệp PDF
+deactivate dc
+gw -->> pdf : Chuyển phản hồi
+deactivate gw
+pdf -->> a : Hiển thị phiếu kết quả
+deactivate pdf
+@enduml

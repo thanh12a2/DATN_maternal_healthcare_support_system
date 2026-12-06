@@ -1,0 +1,294 @@
+@startuml
+' mvp · 2144b7a3991fbf6b39b23348517e90641267c47e
+' Đường chính: bác sĩ thu phí tại phòng khám; danh mục đã nạp; một chỉ định có kết quả.
+' frontend/src/modules/doctor/components/DoctorDeskTable.tsx:203; frontend/src/modules/doctor/pages/DoctorWorkspacePage.tsx:375,573
+' frontend/src/modules/doctor/components/DoctorConsultationDetail.tsx:335,890,1068; DoctorClinicalServiceOrders.tsx:130,185,330,342,425,483,573,614
+' services/apps/medical-record-service/src/medical/medical.controller.ts:47,56,77,113,137,143; medical.service.ts:382,432,514,754,825
+' services/apps/billing-service/src/billing/billing.controller.ts:107,119; services/apps/document-service/src/clinical-results.service.ts:190,326
+' Lược các lần phát cập nhật bàn khám và truy vấn tải lại trùng mục đích.
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontColor #202427
+skinparam sequenceMessageAlign center
+skinparam sequence {
+  ArrowColor #202427
+  LifeLineBorderColor #53595D
+  LifeLineBackgroundColor #7ACFF4
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+}
+' Kong: docs/api-specs/kong.yml · Vite: frontend/vite.config.ts
+title UC-11 – Bác sĩ thăm khám và chỉ định cận lâm sàng
+actor "Bác sĩ" as a #7ACFF4
+boundary "DoctorDeskTable.tsx" as desk #7ACFF4
+boundary "DoctorConsultationDetail.tsx" as visit #7ACFF4
+boundary "DoctorClinicalServiceOrders.tsx" as ord #7ACFF4
+control "API Gateway (Kong)" as gw #7ACFF4
+control "MedicalController" as mc #7ACFF4
+control "MedicalDomainService" as ms #7ACFF4
+control "BillingController" as bc #7ACFF4
+control "BillingDomainService" as bs #7ACFF4
+control "ClinicalResultsController" as dc #7ACFF4
+control "ClinicalResultsService" as ds #7ACFF4
+autonumber 1 1 "0:"
+a -> desk : Chọn “Vào khám”
+activate desk
+desk -> visit : Mở lượt khám
+deactivate desk
+activate visit
+' GET /api/medical-records/encounters/{id} -> GET /encounters/{id}
+visit -> gw : Gọi lấy hồ sơ
+activate gw
+gw -> mc : Chuyển GET /encounters/{id}
+activate mc
+mc -> ms : Gọi getEncounter()
+activate ms
+ms -> ms : viewEncounter()
+ms -->> mc : Trả về
+deactivate ms
+mc -->> gw : Trả hồ sơ
+deactivate mc
+gw -->> visit : Chuyển phản hồi
+deactivate gw
+visit -->> a : Hiển thị hồ sơ khám
+deactivate visit
+a -> visit : Chọn “Bắt đầu khám bệnh”
+activate visit
+visit -> visit : sendAction()
+' POST /api/medical-records/encounters/{id}/start -> POST /encounters/{id}/start
+visit -> gw : Gọi bắt đầu khám
+activate gw
+gw -> mc : Chuyển POST /encounters/{id}/start
+activate mc
+mc -> ms : Gọi start()
+activate ms
+ms -> ms : requireVersion()
+ms -> ms : transition()
+ms -->> mc : Trả về
+deactivate ms
+mc -->> gw : Trả trạng thái
+deactivate mc
+gw -->> visit : Chuyển phản hồi
+deactivate gw
+visit -->> a : Hiển thị “Đang khám bệnh”
+deactivate visit
+a -> visit : Nhập lý do khám
+activate visit
+' PATCH /api/medical-records/encounters/{id} -> PATCH /encounters/{id}
+visit -> gw : Gọi lưu lý do khám
+activate gw
+gw -> mc : Chuyển PATCH /encounters/{id}
+activate mc
+mc -> ms : Gọi updateEncounterRest()
+activate ms
+ms -> ms : assertDoctorAssigned()
+ms -> ms : doctorClinicalWrite()
+ms -->> mc : Trả về
+deactivate ms
+mc -->> gw : Trả về
+deactivate mc
+gw -->> visit : Chuyển phản hồi
+deactivate gw
+visit -->> a : Hiển thị “Đã tự động lưu”
+deactivate visit
+a -> visit : Nhập sinh hiệu
+activate visit
+' POST /api/medical-records/encounters/{id}/vital-signs -> POST /encounters/{id}/vital-signs
+visit -> gw : Gọi lưu sinh hiệu
+activate gw
+gw -> mc : Chuyển POST /encounters/{id}/vital-signs
+activate mc
+mc -> ms : Gọi addVital()
+activate ms
+ms -> ms : doctorClinicalWrite()
+ms -->> mc : Trả về
+deactivate ms
+mc -->> gw : Trả về
+deactivate mc
+gw -->> visit : Chuyển phản hồi
+deactivate gw
+visit -->> a : Hiển thị “Đã tự động lưu”
+deactivate visit
+a -> ord : Tìm dịch vụ
+activate ord
+ord -->> a : Hiển thị dịch vụ phù hợp
+deactivate ord
+a -> ord : Chọn dịch vụ
+activate ord
+deactivate ord
+a -> ord : Chọn “Thêm chỉ định”
+activate ord
+' GET /api/medical-records/encounters/{id} -> GET /encounters/{id}
+ord -> gw : Gọi lấy phiên bản ca
+activate gw
+gw -> mc : Chuyển GET /encounters/{id}
+activate mc
+mc -> ms : Gọi getEncounter()
+activate ms
+ms -->> mc : Trả về
+deactivate ms
+mc -->> gw : Trả phiên bản
+deactivate mc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+' POST /api/medical-records/encounters/{id}/orders -> POST /encounters/{id}/orders
+ord -> gw : Gọi tạo chỉ định
+activate gw
+gw -> mc : Chuyển POST /encounters/{id}/orders
+activate mc
+mc -> ms : Gọi order()
+activate ms
+ms -> ms : doctorClinicalWrite()
+ms -->> mc : Trả về
+deactivate ms
+mc -->> gw : Trả chỉ định
+deactivate mc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+' POST /api/billing/invoices/service-order -> POST /invoices/service-order
+ord -> gw : Gọi thêm phí chỉ định
+activate gw
+gw -> bc : Chuyển POST /invoices/service-order
+activate bc
+bc -> bs : Gọi addServiceOrderCharge()
+activate bs
+bs -->> bc : Trả về
+deactivate bs
+bc -->> gw : Trả về
+deactivate bc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+' GET /api/medical-records/encounters/{id} -> GET /encounters/{id}
+ord -> gw : Gọi lấy chỉ định
+activate gw
+gw -> mc : Chuyển GET /encounters/{id}
+activate mc
+mc -->> gw : Trả danh sách
+deactivate mc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+' GET /api/billing/invoices -> GET /invoices
+ord -> gw : Gọi lấy hóa đơn
+activate gw
+gw -> bc : Chuyển GET /invoices
+activate bc
+bc -->> gw : Trả số tiền
+deactivate bc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+ord -->> a : Hiển thị “Chờ thanh toán”
+deactivate ord
+a -> ord : Chọn “Thanh toán ngay”
+activate ord
+ord -->> a : Hiển thị cửa sổ thu phí
+deactivate ord
+a -> ord : Chọn tiền mặt
+activate ord
+deactivate ord
+a -> ord : Chọn “Xác nhận đã thu”
+activate ord
+' POST /api/billing/invoices/{id}/payments -> POST /invoices/{id}/payments
+ord -> gw : Gọi thu viện phí
+activate gw
+gw -> bc : Chuyển POST /invoices/{id}/payments
+activate bc
+bc -> bs : Gọi recordPayment()
+activate bs
+bs -->> bc : Trả về
+deactivate bs
+bc -->> gw : Trả về
+deactivate bc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+' GET /api/billing/invoices -> GET /invoices
+ord -> gw : Gọi lấy hóa đơn
+activate gw
+gw -> bc : Chuyển GET /invoices
+activate bc
+bc -->> gw : Trả số tiền đã thu
+deactivate bc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+ord -->> a : Hiển thị “Chờ kết quả thực hiện”
+deactivate ord
+a -> ord : Chọn “Tải file kết quả lên”
+activate ord
+ord -->> a : Hiển thị hộp chọn tệp
+deactivate ord
+a -> ord : Chọn tệp kết quả
+activate ord
+' POST /api/documents/clinical-results/{encounterId} -> POST /clinical-results/{encounterId}
+ord -> gw : Gọi tải tệp lên
+activate gw
+gw -> dc : Chuyển POST /clinical-results/{encounterId}
+activate dc
+dc -> ds : Gọi upload()
+activate ds
+ds -> ds : authorize()
+ds -->> dc : Trả về
+deactivate ds
+dc -->> gw : Trả mã tệp
+deactivate dc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+' POST /api/medical-records/orders/{id}/results -> POST /orders/{id}/results
+ord -> gw : Gọi gắn kết quả
+activate gw
+gw -> mc : Chuyển POST /orders/{id}/results
+activate mc
+mc -> ms : Gọi orderState()
+activate ms
+ms -->> mc : Trả về
+deactivate ms
+mc -->> gw : Trả về
+deactivate mc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+' POST /api/medical-records/orders/{id}/verify -> POST /orders/{id}/verify
+ord -> gw : Gọi xác minh kết quả
+activate gw
+gw -> mc : Chuyển POST /orders/{id}/verify
+activate mc
+mc -> ms : Gọi orderState()
+activate ms
+ms -> ms : assertDoctorAssigned()
+ms -->> mc : Trả về
+deactivate ms
+mc -->> gw : Trả về
+deactivate mc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+' GET /api/medical-records/encounters/{id} -> GET /encounters/{id}
+ord -> gw : Gọi lấy chỉ định
+activate gw
+gw -> mc : Chuyển GET /encounters/{id}
+activate mc
+mc -->> gw : Trả kết quả
+deactivate mc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+ord -->> a : Hiển thị tệp và “Đã có kết quả”
+deactivate ord
+a -> ord : Chọn “Xem”
+activate ord
+' GET /api/documents/clinical-results/{encounterId}/{id}/content -> GET /clinical-results/{encounterId}/{id}/content
+ord -> gw : Gọi lấy tệp
+activate gw
+gw -> dc : Chuyển GET /clinical-results/{encounterId}/{id}/content
+activate dc
+dc -> ds : Gọi content()
+activate ds
+ds -> ds : authorize()
+ds -->> dc : Trả về
+deactivate ds
+dc -->> gw : Trả tệp
+deactivate dc
+gw -->> ord : Chuyển phản hồi
+deactivate gw
+ord -->> a : Hiển thị kết quả
+deactivate ord
+@enduml

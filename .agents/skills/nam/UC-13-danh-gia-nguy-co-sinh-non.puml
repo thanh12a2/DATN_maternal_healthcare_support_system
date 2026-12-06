@@ -1,0 +1,57 @@
+@startuml
+' mvp · 2144b7a3991fbf6b39b23348517e90641267c47e
+' Kịch bản: context.enabled, IN_PROGRESS, chưa có đánh giá; context đã tải khi mở hồ sơ.
+' frontend/src/modules/doctor/components/DoctorConsultationDetail.tsx:208; EncounterPretermAssessment.tsx:71; DoctorPretermPrediction.tsx:103,179
+' services/apps/doctor-service/src/prediction/prediction.controller.ts:17; services/libs/platform/src/prediction/preterm-model.client.ts:12
+' services/apps/medical-record-service/src/medical/encounter-preterm.controller.ts:27; encounter-preterm.service.ts:60,85,113; encounter-preterm.gateway.ts:12
+' prediction-model/api/main.py:68,72,78; prediction-model/api/runtime.py:111
+' Phạm vi : Hồ sơ khám = DoctorConsultationDetail, EncounterPretermAssessment, DoctorPretermPrediction.
+' Dịch vụ bệnh án = EncounterPretermController, EncounterPretermService. Dịch vụ dự đoán = main.py, ModelRuntime.
+' predictEncounterPreterm() gọi controller; service ghi kết quả rồi gọi doctorView().
+' Lược bước tải metadata biểu mẫu từ doctor-service; gọi theo ca qua POST /preterm-assessment.
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontColor #202427
+skinparam sequenceMessageAlign center
+skinparam sequence {
+  ArrowColor #202427
+  LifeLineBorderColor #53595D
+  LifeLineBackgroundColor #7ACFF4
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+}
+' Kong: docs/api-specs/kong.yml · Vite: frontend/vite.config.ts
+title UC-13 – Bác sĩ đánh giá nguy cơ sinh non
+actor "Bác sĩ" as a #7ACFF4
+boundary "Hồ sơ khám" as ui #7ACFF4
+control "API Gateway (Kong)" as gw #7ACFF4
+control "Dịch vụ bệnh án" as svc #7ACFF4
+control "Dịch vụ dự đoán" as ai #7ACFF4
+autonumber 1 1 "0:"
+a -> ui : Chọn “Dự đoán sinh non”
+activate ui
+ui -->> a : Hiển thị biểu mẫu đánh giá
+deactivate ui
+a -> ui : Nhập dữ liệu và chọn “Tính dự đoán”
+activate ui
+' POST /api/medical-records/encounters/{id}/preterm-assessment -> POST /encounters/{id}/preterm-assessment
+ui -> gw : Gọi predict() theo ca
+activate gw
+gw -> svc : Chuyển POST /encounters/{id}/preterm-assessment
+activate svc
+svc -> ai : Gọi POST /predict
+activate ai
+ai -->> svc : Trả điểm và giải thích
+deactivate ai
+svc -> svc : doctorView()
+svc -->> gw : Trả kết quả đã lưu
+deactivate svc
+gw -->> ui : Chuyển phản hồi
+deactivate gw
+ui -->> a : Hiển thị điểm, ngưỡng và giải thích
+deactivate ui
+@enduml
