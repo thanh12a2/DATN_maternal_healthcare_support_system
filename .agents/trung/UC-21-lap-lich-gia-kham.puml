@@ -1,0 +1,76 @@
+@startuml
+' frontend/src/modules/admin/pages/AdminServicesPage.tsx: openDetailDrawer, handleSchedulePrice
+' frontend/src/services/adminCatalog.ts: scheduleBasePrice, listServicePrices, listAdminServices
+' services/apps/service-catalog-service/src/catalog/catalog-admin.controller.ts: scheduleBasePrice
+' services/apps/service-catalog-service/src/catalog/catalog.service.ts: scheduleBasePrice, ensureNoBasePriceOverlap
+' docs/api-specs/kong.yml: service-catalog-service-route (strip_path: true)
+' Nhánh chọn SCHEDULED từ khung chi tiết dịch vụ đang mở.
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  ParticipantPadding 10
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 158
+
+
+actor "Admin" as admin
+boundary "AdminServicesPage" as ui
+participant "API Gateway" as kong
+control "CatalogAdminController" as api
+control "CatalogService" as svc
+entity "CatalogDatabaseService" as db
+
+autonumber "0:"
+admin -> ui : Chọn thiết lập giá trong chi tiết dịch vụ
+ui -->> admin : Mở biểu mẫu · giá, trạng thái, khoảng hiệu lực
+admin -> ui ++ : Chọn lên lịch, nhập giá và xác nhận
+ui -> ui : Kiểm tra biểu mẫu · bắt đầu và kết thúc\nGọi handleSchedulePrice
+ui -> kong ++ : Gọi POST /api/catalog/admin/services/:id/prices\n· { amountMinor, status, effectiveFrom, effectiveTo? }
+kong -> api ++ : Chuyển POST /admin/services/:id/prices
+api -> svc ++ : Gọi scheduleBasePrice · serviceId, dto
+svc -> db ++ : Gọi medicalService.findUnique · serviceId
+db -->> svc -- : Trả dịch vụ
+svc -> svc : Gọi validateInterval · từ ngày, đến ngày
+svc -> db ++ : Gọi basePrice.findFirst · khoảng trùng,\ncurrency, ACTIVE hoặc SCHEDULED
+db -->> svc -- : Trả null · không trùng
+svc -> db ++ : Gọi basePrice.create · giá, thời gian, SCHEDULED
+db -->> svc -- : Trả biểu giá mới
+svc -->> api -- : Trả data · biểu giá mới
+api -->> kong -- : Trả HTTP 201 Created · { data }
+kong -->> ui -- : Chuyển HTTP 201 Created · biểu giá
+ui -> ui : Thông báo và gọi loadServices
+ui -> kong ++ : Gọi GET /api/catalog/admin/services/:id/prices
+kong -> api ++ : Chuyển GET /admin/services/:id/prices
+api -> svc ++ : Gọi listAdminServicePrices · serviceId
+svc -> db ++ : Gọi basePrice.findMany · serviceId
+db -->> svc -- : Trả danh sách giá
+svc -->> api -- : Trả data · giá hiện hành và đã lên lịch
+api -->> kong -- : Trả HTTP 200 OK · { data }
+kong -->> ui -- : Chuyển HTTP 200 OK · danh sách giá
+ui -->> admin -- : Cập nhật danh sách và chi tiết dịch vụ
+@enduml

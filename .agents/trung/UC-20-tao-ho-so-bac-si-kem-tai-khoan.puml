@@ -1,0 +1,76 @@
+@startuml
+' frontend/src/modules/admin/pages/AdminDoctorsPage.tsx: handleCreate
+' frontend/src/services/adminUsers.ts: createAdminUser, deleteAdminUser
+' frontend/src/services/adminDoctors.ts: createDoctor
+' services/apps/doctor-service/src/doctors/doctor.service.ts: createDoctor, verifyAccount
+' services/apps/auth-service/src/admin-users/admin-users.controller.ts: createUser, deleteUser
+' docs/api-specs/kong.yml
+' Xem điều kiện và ngoại lệ trong dacta-trung.md.
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  ParticipantPadding 10
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 158
+
+actor "Admin" as admin
+boundary "AdminDoctorsPage" as ui
+participant "API Gateway" as kong
+control "DoctorController" as api
+control "DoctorDomainService" as svc
+participant "Authentication service" as auth
+entity "PrismaService\n(doctor-service)" as db
+
+autonumber "0:"
+admin -> ui ++ : Lưu hồ sơ mới · đăng nhập, giấy phép, chuyên môn
+ui -> ui : Kiểm tra kinh nghiệm · hạng, năm hành nghề
+ui -> kong ++ : Gọi POST /auth/admin/users\n· email, password, role: DOCTOR
+kong -> auth ++ : Chuyển POST /auth/admin/users
+auth -> auth : Gọi createUser · lưu tài khoản DOCTOR
+auth -->> kong -- : Trả HTTP 201 Created · tài khoản ACTIVE
+kong -->> ui -- : Chuyển HTTP 201 Created · id tài khoản
+ui -> kong ++ : Gọi POST /api/doctors · Idempotency-Key,\naccountId, licenseNumber, profile, hạng, chuyên khoa
+kong -> api ++ : Chuyển POST /doctors · dữ liệu hồ sơ
+api -> svc ++ : Gọi createDoctor · dto, identity, key
+svc -> auth ++ : Gọi gRPC GetAccountAuthorization · accountId
+auth -->> svc -- : Trả account · ACCOUNT_STATUS_ACTIVE, DOCTOR
+svc -> svc : Chuẩn hóa giấy phép và kiểm tra hồ sơ
+svc -> db ++ : Đọc consultationRank, specialty\n· hạng và chuyên khoa đã chọn
+db -->> svc -- : Trả cấu hình hạng và chuyên khoa ACTIVE
+svc -> db ++ : Gọi $transaction · doctor.findFirst\n· accountId hoặc licenseNumber
+db -->> svc -- : Trả hồ sơ trùng licenseNumber
+svc -->> api -- : Ném HttpException · LICENSE_NUMBER_EXISTS
+api -->> kong -- : Trả HTTP 409 Conflict · LICENSE_NUMBER_EXISTS
+kong -->> ui -- : Chuyển HTTP 409 Conflict · LICENSE_NUMBER_EXISTS
+ui -> kong ++ : Gọi DELETE /auth/admin/users/:id\n· id tài khoản vừa tạo
+kong -> auth ++ : Chuyển DELETE /auth/admin/users/:id
+auth -> auth : Gọi deleteUser · xóa tài khoản mới
+auth -->> kong -- : Trả HTTP 200 OK · { success, message }
+kong -->> ui -- : Chuyển HTTP 200 OK · đã xóa tài khoản
+ui -->> admin -- : Báo tạo bác sĩ thất bại · trùng giấy phép
+@enduml

@@ -1,0 +1,175 @@
+@startuml
+' 4.2.1 · Sơ đồ use case tổng quan
+' Role đăng nhập: services/apps/auth-service/src/auth/dto/auth-role.enum.ts
+' Các liên kết thể hiện tác nhân trực tiếp sử dụng từng chức năng trong phạm vi báo cáo.
+top to bottom direction
+skinparam nodesep 9
+skinparam ranksep 37
+skinparam linetype polyline
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam backgroundColor #FFFFFF
+skinparam actorBackgroundColor #7DCDEA
+skinparam actorBorderColor #20272B
+skinparam usecaseBackgroundColor #7DCDEA
+skinparam usecaseBorderColor #20272B
+skinparam rectangleBackgroundColor #7DCDEA
+skinparam rectangleBorderColor #20272B
+skinparam ArrowColor #20272B
+
+' PUBLIC
+actor "Khách truy cập" as guest
+' PATIENT
+actor "Patient" as patient
+' RECEPTIONIST
+actor "Receptionist" as receptionist
+' ADMIN
+actor "Admin" as admin
+' DOCTOR
+actor "Doctor" as doctor
+' CLINIC_MANAGER
+actor "Clinic Manager" as manager
+
+' User biểu diễn tài khoản đã xác thực dùng chung AuthUser và AuthSessionProvider.
+' frontend/src/services/auth.ts — AuthUser; frontend/src/app/AuthSessionProvider.tsx — signOut
+actor "User" as user
+
+rectangle "Hệ thống hỗ trợ chăm sóc sức khỏe thai phụ" {
+  ' frontend/src/app/AppRouter.tsx — /chuyen-khoa/:slug, /dich-vu, /bac-si
+  usecase "Tra cứu chuyên khoa,\ndịch vụ và bác sĩ" as catalog
+  ' frontend/src/app/AppRouter.tsx — /cam-nang-thai-ky
+  usecase "Đọc cẩm nang thai kỳ" as guide
+  ' frontend/src/shared/pages/AuthPage.tsx — signUp; services/apps/auth-service/src/auth/auth.service.ts — register
+  usecase "Đăng ký tài khoản\nthai phụ" as signup
+  ' frontend/src/app/AppRouter.tsx — /dang-nhap; frontend/src/shared/pages/AuthPage.tsx — xử lý đăng nhập
+  usecase "Đăng nhập" as login
+  ' frontend/src/modules/patient/pages/PatientProfilePage.tsx — chỉnh sửa hồ sơ
+  usecase "Cập nhật hồ sơ cá nhân" as profile
+  ' frontend/src/modules/patient/pages/PatientBookingPage.tsx — handleConfirmBooking
+  usecase "Đặt lịch khám trực tuyến" as booking
+  ' frontend/src/modules/patient/pages/PatientAppointmentsPage.tsx — lịch hẹn và queueMap
+  usecase "Theo dõi lịch hẹn\nvà lượt chờ" as tracking
+  ' frontend/src/modules/patient/pages/PatientMedicalRecordsPage.tsx; frontend/src/modules/patient/pages/PatientAppointmentResultsPage.tsx
+  usecase "Xem hồ sơ\nvà kết quả khám" as results
+  ' frontend/src/modules/patient/pages/PatientMedicationSchedulePage.tsx — MedicationScheduleEditor
+  usecase "Đặt giờ nhắc uống thuốc" as medication
+  ' frontend/src/modules/patient/components/chatbot/ChatbotLauncher.tsx; frontend/src/services/chatbot.ts — /api/chat
+  usecase "Hỏi trợ lý thai sản" as assistant
+  ' frontend/src/modules/receptionist/pages/ReceptionistWorkspacePage.tsx — handleCreateWalkIn
+  usecase "Đặt lịch tại quầy" as walkin
+  ' frontend/src/modules/receptionist/pages/ReceptionistWorkspacePage.tsx — openReceptionCase, checkInAppointment; frontend/src/modules/receptionist/components/PatientCard.tsx
+  usecase "Tiếp nhận và cấp\nsố thứ tự" as reception
+  ' frontend/src/modules/receptionist/pages/ReceptionistWorkspacePage.tsx — collect, payVnpay
+  usecase "Thu viện phí" as payment
+  ' frontend/src/modules/admin/pages/AdminUsersPage.tsx — handleCreate, handleToggleStatus
+  usecase "Quản lý tài khoản" as accounts
+  ' frontend/src/modules/admin/pages/AdminDoctorsPage.tsx; frontend/src/modules/admin/pages/AdminPatientsPage.tsx; frontend/src/modules/admin/resources.tsx — receptionists
+  usecase "Quản lý hồ sơ\nngười dùng" as admin_profiles
+  ' frontend/src/modules/admin/pages/AdminSpecialtiesPage.tsx; frontend/src/modules/admin/pages/AdminServicesPage.tsx — activateService, scheduleBasePrice
+  usecase "Cấu hình chuyên khoa,\ndịch vụ và giá khám" as pricing
+  ' frontend/src/modules/admin/pages/DashboardPage.tsx — downloadPreview; frontend/src/modules/admin/pages/ReportsPage.tsx
+  usecase "Xem thống kê và\nxuất báo cáo PDF" as reports
+  ' frontend/src/modules/admin/pages/AdminAuditLogsPage.tsx; frontend/src/modules/admin/pages/AdminSystemHealthPage.tsx
+  usecase "Tra cứu nhật ký và\ngiám sát dịch vụ" as audit
+  ' frontend/src/modules/doctor/pages/DoctorWorkspacePage.tsx; frontend/src/modules/doctor/components/DoctorEncounterActions.tsx
+  usecase "Thăm khám và\nghi chẩn đoán" as encounter
+  ' frontend/src/modules/doctor/components/DoctorClinicalServiceOrders.tsx — verifyServiceOrderResult
+  usecase "Chỉ định và\nxác minh kết quả" as orders
+  ' frontend/src/modules/doctor/components/EncounterPretermAssessment.tsx — runPrediction
+  usecase "Đánh giá nguy cơ\nsinh non" as screening
+  ' frontend/src/modules/doctor/components/DoctorClinicalResources.tsx; frontend/src/modules/doctor/components/DoctorClinicalOrders.tsx
+  usecase "Lập đơn thuốc và\nkế hoạch điều trị" as treatment
+  ' frontend/src/modules/doctor/components/DoctorEncounterActions.tsx — finalize
+  usecase "Hoàn tất ca khám" as complete
+  ' frontend/src/modules/clinic-manager/components/ClinicManagerScheduleWorkspace.tsx — overview
+  usecase "Xem lịch làm việc\ntheo tuần" as schedule
+  ' frontend/src/modules/clinic-manager/components/DoctorScheduling.tsx
+  usecase "Xếp ca làm việc\ncho bác sĩ" as shifts
+  ' frontend/src/modules/clinic-manager/components/DoctorLeaveApprovals.tsx — reviewDoctorLeave, cancelDoctorLeave
+  usecase "Xử lý yêu cầu\nnghỉ ca" as leave
+  ' services/apps/auth-service/src/auth/auth.controller.ts — POST /auth/logout
+  usecase "Đăng xuất" as logout
+}
+
+guest -right- catalog
+guest -right- guide
+guest -right- signup
+guest -right- login
+patient -right- profile
+patient -right- booking
+patient -right- tracking
+patient -right- results
+patient -right- medication
+patient -right- assistant
+receptionist -right- walkin
+receptionist -right- reception
+receptionist -right- payment
+accounts -right- admin
+admin_profiles -right- admin
+pricing -right- admin
+reports -right- admin
+audit -right- admin
+encounter -right- doctor
+orders -right- doctor
+screening -right- doctor
+treatment -right- doctor
+complete -right- doctor
+schedule -right- manager
+shifts -right- manager
+leave -right- manager
+
+' Chuyên biệt hóa tác nhân theo role của phiên đăng nhập.
+' frontend/src/app/AppRouter.tsx — homeForRole, WorkspaceProtected
+admin --|> user
+doctor --|> user
+manager --|> user
+patient --|> user
+receptionist --|> user
+
+user -right- logout
+
+' Liên kết ẩn để duy trì hai cột trong bản xem trước PlantUML.
+catalog -[hidden]down- guide
+guide -[hidden]down- signup
+signup -[hidden]down- login
+login -[hidden]down- profile
+profile -[hidden]down- booking
+booking -[hidden]down- tracking
+tracking -[hidden]down- results
+results -[hidden]down- medication
+medication -[hidden]down- assistant
+assistant -[hidden]down- walkin
+walkin -[hidden]down- reception
+reception -[hidden]down- payment
+accounts -[hidden]down- admin_profiles
+admin_profiles -[hidden]down- pricing
+pricing -[hidden]down- reports
+reports -[hidden]down- audit
+audit -[hidden]down- encounter
+encounter -[hidden]down- orders
+orders -[hidden]down- screening
+screening -[hidden]down- treatment
+treatment -[hidden]down- complete
+complete -[hidden]down- schedule
+schedule -[hidden]down- shifts
+shifts -[hidden]down- leave
+catalog -[hidden]right- accounts
+guide -[hidden]right- admin_profiles
+signup -[hidden]right- pricing
+login -[hidden]right- reports
+profile -[hidden]right- audit
+booking -[hidden]right- encounter
+tracking -[hidden]right- orders
+results -[hidden]right- screening
+medication -[hidden]right- treatment
+assistant -[hidden]right- complete
+walkin -[hidden]right- schedule
+reception -[hidden]right- shifts
+payment -[hidden]right- leave
+guest -[hidden]down- patient
+patient -[hidden]down- receptionist
+admin -[hidden]down- doctor
+doctor -[hidden]down- manager
+
+@enduml

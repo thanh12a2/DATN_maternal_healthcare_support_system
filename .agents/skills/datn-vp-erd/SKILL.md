@@ -7,6 +7,8 @@ description: Tạo ERD vật lý mục 4.6 theo Báo cáo DATN từ schema và m
 
 **TÔN CHỈ LÀ MAP 100% GIỐNG CODE!**
 
+Áp dụng [phạm vi báo cáo Chương 4](../datn-chapter4/SKILL.md#phạm-vi-báo-cáo) trước khi đối chiếu mã nguồn.
+
 1. Xác định datasource theo cấu hình được sử dụng. Đọc schema ORM và trạng thái cuối của chuỗi migrations/DDL. Giữ tên bảng/cột vật lý qua `@@map`/`@map`, kiểu database chính xác, nullability và giá trị mặc định đã khai báo. Ghi rõ chỗ ORM và migration lệch nhau theo [quy tắc đối chiếu mã](../datn-chapter4/references/map-code.md).
 2. Với ERD báo cáo, chọn bảng có [điểm sử dụng trong luồng đang hoạt động](../datn-chapter4/references/map-code.md#phạm-vi-model-và-bảng-trong-hình-báo-cáo). Trong phạm vi đã chọn, hiện đủ bảng và cột, PK, FK, UNIQUE, khóa ghép và bảng nối thực tế. Dùng `<<PK>>`, `<<FK>>`, `<<PK, FK>>` hoặc `<<UK>>` theo ràng buộc thật. Khi bảng nhiều cột, chia hình chi tiết hoặc để metadata dài trong ghi chú đi kèm. Với yêu cầu hình tổng quan, đặt link đến hình chi tiết hoặc dữ liệu nguồn.
 3. Tính bội số crow’s foot theo FK thật, `NOT NULL`, `MATCH` và tính duy nhất của cột/bộ cột FK. Khi đặt cha bên trái, `||` là đúng một và `|o` là không hoặc một. Ở đầu con, `o|` là không hoặc một và `o{` là không hoặc nhiều. Giữ đúng tên ràng buộc, bộ cột nguồn/đích và quy tắc `ON DELETE`/`ON UPDATE` trong hình hoặc ghi chú theo phạm vi. Ghi `UNIQUE` ghép cho cả bộ cột.

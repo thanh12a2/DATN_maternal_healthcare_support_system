@@ -1,0 +1,65 @@
+@startuml
+' frontend/src/modules/admin/pages/AdminServicesPage.tsx: handleConfirmToggleServiceStatus
+' frontend/src/services/adminCatalog.ts: activateService
+' services/apps/service-catalog-service/src/catalog/catalog-admin.controller.ts: activateService
+' services/apps/service-catalog-service/src/catalog/catalog.service.ts: changeServiceStatus, validateActivation, findEffectiveSurcharge
+' docs/api-specs/kong.yml
+' Xem điều kiện và ngoại lệ trong dacta-trung.md.
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  ParticipantPadding 10
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 158
+
+actor "Admin" as admin
+boundary "AdminServicesPage" as ui
+participant "API Gateway" as kong
+control "CatalogAdminController" as api
+control "CatalogService" as svc
+entity "CatalogDatabaseService" as db
+
+autonumber "0:"
+admin -> ui ++ : Xác nhận kích hoạt · dịch vụ
+ui -> kong ++ : Gọi POST /api/catalog/admin/services/:serviceId/activate
+kong -> api ++ : Chuyển POST /admin/services/:serviceId/activate
+api -> svc ++ : Gọi changeServiceStatus · serviceId, ACTIVE
+svc -> db ++ : Đọc medicalService.findUnique · serviceId
+db -->> svc -- : Trả dịch vụ · RANK_UPGRADE_ALLOWED
+svc -> svc : Gọi validateActivation · chính sách nâng hạng
+svc -> db ++ : Đọc doctorRankSurcharge.findFirst\n· BASIC, VND, đang hiệu lực
+db -->> svc -- : Trả phụ thu · amountMinor: 0
+svc -> db ++ : Cập nhật medicalService · ACTIVE,\npublishedAt nếu chưa có, version + 1
+db -->> svc -- : Trả dịch vụ đã cập nhật
+svc -->> api -- : Trả data · dịch vụ ACTIVE
+api -->> kong -- : Trả HTTP 201 Created · { data }
+kong -->> ui -- : Chuyển HTTP 201 Created · dịch vụ ACTIVE
+ui -->> admin : Thông báo kích hoạt thành công
+ui -> ui : Gọi loadServices · tải lại danh sách
+deactivate ui
+@enduml

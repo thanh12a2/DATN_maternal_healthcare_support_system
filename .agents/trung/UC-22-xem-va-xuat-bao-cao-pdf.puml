@@ -1,0 +1,80 @@
+@startuml
+' frontend/src/modules/admin/pages/DashboardPage.tsx: load, openPdfPreview, downloadPreview
+' frontend/src/services/operations.ts: getReportOverview, getAppointmentReport, getRevenueReport, getOverviewPdf
+' services/apps/reporting-service/src/reporting.controller.ts: overviewRest, appointmentsRest, revenueRest, overviewPdfRest
+' services/apps/reporting-service/src/reporting.service.ts: overview, rows
+' services/apps/reporting-service/src/reporting-pdf.service.ts: overview
+' Các mũi tên ghi "3" biểu diễn ba yêu cầu đồng thời, mỗi yêu cầu có phản hồi riêng.
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  ParticipantPadding 10
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 158
+
+
+actor "Admin" as admin
+boundary "DashboardPage" as ui
+participant "API Gateway" as kong
+control "ReportingController" as api
+control "ReportingService" as svc
+entity "AppPrismaService\n(reporting-service)" as db
+control "ReportingPdfService" as pdf
+
+autonumber "0:"
+admin -> ui ++ : Chọn kỳ · ngày, tuần, quý hoặc khoảng ngày
+ui -> ui : Gọi dashboardPeriodRange · fromDate, toDate
+ui -> kong ++ : Gửi đồng thời 3 GET /api/reports/\n· overview, appointments, revenue · cùng kỳ
+kong -> api ++ : Chuyển 3 GET /overview, /appointments, /revenue
+api -> api : Gọi requireClinicManager · có quyền xem
+api -> svc ++ : Gọi overview và rows · cùng kỳ
+svc -> db ++ : Gọi dailyMetric.findMany\n· APPOINTMENT_DAILY, REVENUE_DAILY
+db -->> svc -- : Trả số liệu theo ngày
+svc -->> api -- : Trả tổng quan và các dòng số liệu
+api -->> kong -- : Trả 3 HTTP 200 OK · tổng quan, lịch hẹn, doanh thu
+kong -->> ui -- : Chuyển 3 kết quả thống kê
+ui -->> admin -- : Hiện số liệu và biểu đồ của kỳ
+admin -> ui ++ : Chọn Xem trước PDF
+ui -> kong ++ : Gọi GET /api/reports/overview.pdf\n· fromDate, toDate · Accept application/pdf
+kong -> api ++ : Chuyển GET /overview.pdf · kỳ đã chọn
+api -> api : Kiểm tra quyền và phạm vi ngày
+api -> pdf ++ : Gọi overview · fromDate, toDate
+pdf -> svc ++ : Gọi song song rows · lịch hẹn và doanh thu
+svc -> db ++ : Gọi dailyMetric.findMany\n· loại báo cáo và khoảng ngày
+db -->> svc -- : Trả số liệu của kỳ
+svc -->> pdf -- : Trả hai tập số liệu theo ngày
+pdf -> pdf : Kết xuất PDF · pdfmake.createPdf
+pdf -->> api -- : Trả Buffer · PDF
+api -->> kong -- : Trả HTTP 200 OK · application/pdf
+kong -->> ui -- : Chuyển HTTP 200 OK · PDF Blob
+ui -> ui : Gọi URL.createObjectURL · PDF Blob
+ui -->> admin -- : Mở bản xem trước của kỳ
+admin -> ui ++ : Chọn Tải PDF
+ui -> ui : Gọi downloadPreview · URL tệp đã nhận
+ui -->> admin -- : Tải bao-cao-van-hanh theo ngày của kỳ
+@enduml

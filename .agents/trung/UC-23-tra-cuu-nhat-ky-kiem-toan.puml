@@ -1,0 +1,67 @@
+@startuml
+' frontend/src/modules/admin/pages/AdminAuditLogsPage.tsx: loadData, handleSearchSubmit, setSelectedItem
+' frontend/src/services/adminAuditHealth.ts: fetchAuditLogs, fetchAuditStats
+' services/apps/audit-log-service/src/audit.controller.ts: listRest, stats
+' services/apps/audit-log-service/src/audit.service.ts: listRest, statsRest
+' docs/api-specs/kong.yml: audit-log-service-route, strip_path: true
+' Tra cứu tên bổ sung từ Auth và Doctor được mô tả trong đặc tả.
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  ParticipantPadding 10
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 158
+
+
+actor "Admin" as admin
+boundary "AdminAuditLogsPage" as ui
+participant "API Gateway" as kong
+control "AuditController" as api
+control "AuditService" as svc
+entity "AppPrismaService\n(audit-log-service)" as db
+
+autonumber "0:"
+admin -> ui ++ : Áp dụng bộ lọc · hành vi, ngày hoặc từ khóa
+ui -> ui : Về trang 1 và gọi loadData
+ui -> kong ++ : Gửi đồng thời 2 GET /api/audit-logs\n· danh sách có bộ lọc và /stats
+kong -> api ++ : Chuyển GET / và GET /stats\n· đến audit-log-service
+api -> api : Kiểm tra quyền · ADMIN
+api -> svc ++ : Gọi listRest và statsRest\n· trang, từ khóa, loại hành vi, khoảng ngày
+svc -> svc : Kiểm tra ngày và thông tin phân trang
+svc -> db ++ : Gọi auditEntry.count và findMany\n· bộ lọc, bỏ qua, giới hạn
+db -->> svc -- : Trả tổng số và trang bản ghi
+svc -> db ++ : Gọi auditEntry.count và groupBy\n· số liệu kiểm toán
+db -->> svc -- : Trả tổng, số hôm nay và nhóm hành động
+svc -->> api -- : Trả { items, total, page, pageSize, totalPages }\nvà { totalLogs, todayLogs, topActions }
+api -->> kong -- : Trả 2 HTTP 200 OK · trang nhật ký, số liệu
+kong -->> ui -- : Chuyển 2 kết quả kiểm toán
+ui -->> admin -- : Hiện danh sách, phân trang và số liệu
+admin -> ui ++ : Chọn xem chi tiết · dòng đã tải
+ui -> ui : Gọi setSelectedItem · bản ghi trong trang
+ui -->> admin -- : Mở chi tiết · sự kiện, đối tượng,\nthay đổi và thời điểm
+@enduml

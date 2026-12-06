@@ -1,0 +1,80 @@
+@startuml
+' frontend/src/modules/admin/pages/AdminUsersPage.tsx: handleToggleStatus
+' frontend/src/services/adminDoctors.ts: listDoctors, deactivateDoctor
+' services/apps/doctor-service/src/doctors/doctor.controller.ts: list, deactivate
+' services/apps/doctor-service/src/doctors/doctor.service.ts: listDoctors, changeStatus
+' services/apps/auth-service/src/admin-users/admin-users.service.ts: updateUser
+' docs/api-specs/kong.yml
+' Xem điều kiện và ngoại lệ trong dacta-trung.md.
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  ParticipantPadding 10
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 158
+
+actor "Admin" as admin
+boundary "AdminUsersPage" as ui
+participant "API Gateway" as kong
+control "DoctorController" as api
+control "DoctorDomainService" as svc
+entity "PrismaService\n(doctor-service)" as db
+participant "Authentication service" as auth
+
+autonumber "0:"
+admin -> ui ++ : Xác nhận tạm khóa · id, lý do
+ui -> ui : Kiểm tra lý do · ít nhất 3 ký tự
+ui ->> kong ++ : Gọi song song GET /api/doctors × 2\n· status: ACTIVE / INACTIVE, limit: 100
+kong ->> api ++ : Chuyển GET /doctors × 2\n· status, limit
+api -> svc ++ : Gọi listDoctors × 2 · query, identity
+svc -> db ++ : Đọc doctor.findMany × 2 · status
+db -->> svc -- : Trả hồ sơ theo trạng thái
+svc -->> api -- : Trả data · hồ sơ, nextCursor nếu có
+api -->> kong -- : Trả HTTP 200 OK × 2 · { data, nextCursor }
+kong -->> ui -- : Chuyển HTTP 200 OK × 2 · danh sách
+ui -> ui : Tìm hồ sơ · accountId khớp id tài khoản
+ui -> kong ++ : Gọi POST /api/doctors/:doctorId/deactivate\n· If-Match: version, { reason }
+kong -> api ++ : Chuyển POST /doctors/:doctorId/deactivate
+api -> svc ++ : Gọi changeStatus · id, false, version, reason
+svc -> db ++ : Đọc doctor.findUnique · id
+db -->> svc -- : Trả hồ sơ · ACTIVE
+svc -> db ++ : Gọi $transaction · cập nhật doctor\nsang INACTIVE, tăng version
+svc -> db : Ghi auditRecord, outboxEvent\n· doctor.status_changed
+db -->> svc -- : Trả hồ sơ đã cập nhật
+svc -->> api -- : Trả data · id, INACTIVE, version mới
+api -->> kong -- : Trả HTTP 201 Created · { data }
+kong -->> ui -- : Chuyển HTTP 201 Created · hồ sơ INACTIVE
+ui -> kong ++ : Gọi PATCH /auth/admin/users/:id\n· { status: LOCKED }
+kong -> auth ++ : Chuyển PATCH /auth/admin/users/:id
+auth -> auth : Gọi updateUser · lưu account.status
+auth -->> kong -- : Trả HTTP 200 OK · tài khoản LOCKED
+kong -->> ui -- : Chuyển HTTP 200 OK · tài khoản đã khóa
+ui -->> admin : Thông báo tạm khóa thành công
+ui -> ui : Gọi loadData · tải lại danh sách
+deactivate ui
+@enduml
