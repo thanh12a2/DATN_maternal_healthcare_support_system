@@ -9,6 +9,12 @@ description: Tạo bảng đặc tả use case, biểu đồ lớp, biểu đồ
 
 **CODE LÀ TIÊN QUYẾT.** Chỉ đưa vào bảng và sơ đồ những gì có bằng chứng trực tiếp trong code của phiên bản đang mô tả. Với Class và ERD báo cáo, mỗi model hoặc bảng dữ liệu cần có điểm sử dụng trong luồng đang hoạt động.
 
+## Phạm vi báo cáo
+
+Loại vai trò `NURSE` (điều dưỡng) khỏi toàn bộ phần tổng quan, đặc tả, biểu đồ và bản xuất của dự án. Bỏ các luồng, lớp, bảng và quan hệ chỉ phục vụ vai trò này. Với chức năng dùng chung, chỉ mô tả tác nhân và nhánh còn thuộc phạm vi, giữ đúng tên, dữ liệu và hành vi của mã nguồn. Rà cả tài liệu nguồn lẫn bản xuất trước khi bàn giao.
+
+## Quy trình
+
 1. Áp dụng [quy tắc đối chiếu mã](references/map-code.md) cho mọi bảng và hình. Dùng [báo cáo mẫu](references/bao-cao-mau.md) để lấy ký hiệu, bố cục, màu và cách đặt caption. Lấy tên, mô hình, quan hệ và hành vi từ code của repository đích. Áp dụng [quy tắc microservice](references/microservices.md) theo ranh giới thực tế.
 2. Xác định phạm vi từ yêu cầu và danh sách use case của báo cáo đích. Nếu chỉ có repository, kiểm kê các mục tiêu nghiệp vụ có điểm vào truy được đến implementation, nhóm theo vai trò hoặc phân hệ. Giữ mã use case và số bảng/hình đã có. Tách hình theo phân hệ khi cần để thể hiện đủ chi tiết trong phạm vi.
 3. Thực hiện các hạng mục thuộc phạm vi bằng các skill bên dưới. Với yêu cầu trọn bộ, làm bảng đặc tả trước rồi dùng cùng mã use case, tên thành phần và nguồn để vẽ hình. Đọc trực tiếp các `SKILL.md` sibling nếu chúng chưa được nạp.

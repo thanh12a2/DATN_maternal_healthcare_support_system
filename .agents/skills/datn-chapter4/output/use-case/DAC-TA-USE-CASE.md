@@ -2,9 +2,9 @@
 
 Hệ thống hỗ trợ chăm sóc sức khỏe thai phụ. Phạm vi đặc tả bám theo mã nguồn tại bản `9057d4d`.
 
-Danh sách gồm **53 use case**. Các mã **UC-01–UC-27** được giữ để tra cứu [danh mục biểu đồ tuần tự](../DANH-MUC-HINH.md#45-biểu-đồ-tuần-tự). Các mã **UC-28–UC-53** bổ sung các mục tiêu nghiệp vụ tìm thấy khi rà soát mã nguồn.
+Danh sách gồm **52 use case**. Các mã **UC-01–UC-27** được giữ để tra cứu [danh mục biểu đồ tuần tự](../DANH-MUC-HINH.md#45-biểu-đồ-tuần-tự). Các mục còn lại mô tả những nghiệp vụ bổ sung đã đối chiếu với mã nguồn.
 
-Danh sách được kiểm kê từ các tuyến và màn hình đang mở của khách truy cập, thai phụ, lễ tân, điều dưỡng, bác sĩ, quản lý phòng khám và quản trị viên. Mỗi thao tác được đối chiếu với xử lý và phân quyền trong mã nguồn. Các thao tác phục vụ cùng một kết quả được mô tả trong cùng một use case. Ba mục chỉ có điểm vào API trong danh sách này được đánh dấu tại từng bảng gồm **UC-26, UC-48 và UC-49**. Chức năng sao lưu đang ở trạng thái chưa triển khai và các màn hình demo dành cho môi trường phát triển nằm ngoài phạm vi kiểm kê này.
+Danh sách được kiểm kê từ các tuyến và màn hình đang mở của khách truy cập, thai phụ, lễ tân, bác sĩ, quản lý phòng khám và quản trị viên. Mỗi thao tác được đối chiếu với xử lý và phân quyền trong mã nguồn. Các thao tác phục vụ cùng một kết quả được mô tả trong cùng một use case. Ba mục chỉ có điểm vào API trong danh sách này được đánh dấu tại từng bảng gồm **UC-26, UC-48 và UC-49**. Chức năng sao lưu đang ở trạng thái chưa triển khai và các màn hình demo dành cho môi trường phát triển nằm ngoài phạm vi kiểm kê này.
 
 Các bước đánh số mô tả thao tác và phản hồi theo trình tự. Các mục a, b, c là nhóm thông tin của từng bước, và i, ii, iii là các trường trong mỗi nhóm. Mã ngoại lệ dẫn tới bước tương ứng. Liên kết mã nguồn và chi tiết tích hợp nằm dưới bảng.
 
@@ -1677,7 +1677,7 @@ Các bước đánh số mô tả thao tác và phản hồi theo trình tự. C
               <ol type="i">
                 <li>Email.</li>
                 <li>Mật khẩu ban đầu.</li>
-                <li>Vai trò dự kiến gồm bác sĩ, điều dưỡng, lễ tân hoặc quản lý phòng khám.</li>
+                <li>Các vai trò nhân viên trong phạm vi đặc tả gồm bác sĩ, lễ tân và quản lý phòng khám.</li>
               </ol>
             </li>
           </ol>
@@ -2417,52 +2417,6 @@ Các bước đánh số mô tả thao tác và phản hồi theo trình tự. C
 </table>
 
 **Nguồn dự án.** [DoctorProfileSchedule.tsx](../../../../../frontend/src/modules/doctor/components/DoctorProfileSchedule.tsx) · [appointment.ts](../../../../../frontend/src/services/appointment.ts) · [appointment.controller.ts](../../../../../services/apps/appointment-service/src/appointments/appointment.controller.ts)
-
-### UC-40
-
-<table>
-  <thead>
-    <tr><th scope="col">Nội dung</th><th scope="col">Đặc tả</th></tr>
-  </thead>
-  <tbody>
-    <tr><th scope="row" align="left" valign="top">Tên trường hợp</th><td>Điều dưỡng xem tổng quan dữ liệu lâm sàng</td></tr>
-    <tr><th scope="row" align="left" valign="top">Mô tả</th><td>Cho điều dưỡng xem số mục được trả về ở từng nhóm dữ liệu lâm sàng trong không gian làm việc.</td></tr>
-    <tr><th scope="row" align="left" valign="top">Tác nhân</th><td><code>NURSE</code> (điều dưỡng)</td></tr>
-    <tr><th scope="row" align="left" valign="top">Điều kiện tiên quyết</th><td>Điều dưỡng đăng nhập vào không gian điều dưỡng và có quyền đọc các nguồn dữ liệu cần tải.</td></tr>
-    <tr><th scope="row" align="left" valign="top">Kết quả sau</th><td>Màn hình hiển thị số mục ca khám, đơn thuốc và kế hoạch điều trị nhận được.</td></tr>
-    <tr>
-      <th scope="row" align="left" valign="top">Luồng sự kiện chính</th>
-      <td>
-      <ol>
-        <li>Điều dưỡng mở Tổng quan trong không gian làm việc.</li>
-        <li>Hệ thống hiển thị trạng thái đang tải và kiểm tra dữ liệu tài khoản được phép đọc.</li>
-        <li>Hệ thống lấy danh sách ở từng nhóm. Khi mọi nguồn tải thành công, màn hình đếm số mục được trả về.</li>
-        <li>Hệ thống hiển thị các thẻ tổng quan.
-          <ol type="a">
-            <li>Số liệu hiển thị
-              <ol type="i">
-                <li>Số ca khám mà tài khoản nhận được.</li>
-                <li>Số đơn thuốc liên quan.</li>
-                <li>Số kế hoạch điều trị.</li>
-              </ol>
-            </li>
-          </ol>
-        </li>
-        <li>Điều dưỡng đối chiếu số liệu trên các thẻ.</li>
-      </ol>
-      </td>
-    </tr>
-    <tr>
-      <th scope="row" align="left" valign="top">Ngoại lệ</th>
-      <td>
-        <p><strong>3a.</strong> Nếu nguồn không khả dụng, màn hình báo tính năng chưa khả dụng. Nếu tài khoản không có quyền, màn hình báo không thể xem dữ liệu.</p>
-        <p><strong>3b.</strong> Nếu một nguồn tải lỗi, màn hình hiển thị lỗi thay cho phần tóm tắt và có thể cho phép thử lại.</p>
-      </td>
-    </tr>
-  </tbody>
-</table>
-
-**Nguồn dự án.** [NurseWorkspacePage.tsx](../../../../../frontend/src/modules/nurse/pages/NurseWorkspacePage.tsx) · [clinical.ts](../../../../../frontend/src/services/clinical.ts) · [medical.service.ts](../../../../../services/apps/medical-record-service/src/medical/medical.service.ts) · [prescription.controller.ts](../../../../../services/apps/prescription-service/src/prescription.controller.ts) · [treatment.controller.ts](../../../../../services/apps/treatment-plan-service/src/treatment.controller.ts)
 
 ### UC-41
 

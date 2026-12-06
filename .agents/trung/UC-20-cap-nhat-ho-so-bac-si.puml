@@ -1,0 +1,87 @@
+@startuml
+' frontend/src/modules/admin/pages/AdminDoctorsPage.tsx: handleOpenDetail, openEditModal, handleEdit
+' frontend/src/services/adminDoctors.ts: getDoctor, updateDoctor
+' services/apps/doctor-service/src/doctors/doctor.controller.ts: get, update
+' services/apps/doctor-service/src/doctors/doctor.service.ts: getDoctor, updateDoctor, auditOutbox
+' docs/api-specs/kong.yml: /api/doctors -> upstream /doctors, /auth giữ prefix
+' Nhánh trong hình: đổi chuyên khoa, giữ ảnh và email như cũ.
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  ParticipantPadding 10
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 158
+
+
+actor "Admin" as admin
+boundary "AdminDoctorsPage" as ui
+participant "API Gateway" as kong
+control "DoctorController" as api
+control "DoctorDomainService" as svc
+entity "PrismaService\n(doctor-service)" as db
+control "AdminUsersController\n(auth-service)" as auth
+
+autonumber "0:"
+admin -> ui ++ : Chọn xem chi tiết · doctorId
+ui -> kong ++ : Gọi GET /api/doctors/:doctorId
+kong -> api ++ : Chuyển GET /doctors/:doctorId
+api -> svc ++ : Gọi getDoctor · id, identity
+svc -> db ++ : Gọi doctor.findUnique · FULL_INCLUDE
+db -->> svc -- : Trả hồ sơ và chuyên khoa
+svc -->> api -- : Trả data · hồ sơ cho ADMIN
+api -->> kong -- : Trả HTTP 200 OK · { data }
+kong -->> ui -- : Chuyển HTTP 200 OK · hồ sơ
+ui -> kong ++ : Gọi GET /auth/admin/users/:id\n· accountId của bác sĩ
+kong -> auth ++ : Chuyển GET /auth/admin/users/:id\n· sau AdminAuthGuard
+auth -->> kong -- : Trả HTTP 200 OK · thông tin tài khoản
+kong -->> ui -- : Chuyển HTTP 200 OK · email
+ui -->> admin -- : Hiện chi tiết · hồ sơ, email
+admin -> ui ++ : Chọn sửa hồ sơ
+ui -> kong ++ : Gọi lại GET /api/doctors/:doctorId
+kong -> api ++ : Chuyển GET /doctors/:doctorId
+api -> svc ++ : Gọi lại getDoctor · id, identity
+svc -->> api -- : Trả data · hồ sơ, version
+api -->> kong -- : Trả HTTP 200 OK · { data }
+kong -->> ui -- : Chuyển HTTP 200 OK · hồ sơ, version
+ui -->> admin -- : Mở biểu mẫu · thông tin chuyên môn
+admin -> ui ++ : Chọn chuyên khoa mới và lưu
+ui -> ui : Gọi handleEdit · kiểm tra hạng và năm hành nghề
+ui -> kong ++ : Gọi PATCH /api/doctors/:doctorId\n· specialtyId, hồ sơ, If-Match
+kong -> api ++ : Chuyển PATCH /doctors/:doctorId
+api -> svc ++ : Gọi updateDoctor · id, dto, identity, version
+svc -> db ++ : Đọc doctor, profile và specialty
+db -->> svc -- : Trả hồ sơ, chuyên khoa hoạt động
+svc -> db ++ : Gọi $transaction · kiểm tra version,\nlưu doctorProfile và doctorSpecialty
+svc -> db : Ghi auditRecord và outboxEvent\n· doctor.profile_updated
+db -->> svc -- : Trả hồ sơ đã lưu
+svc -->> api -- : Trả data · hồ sơ, version mới
+api -->> kong -- : Trả HTTP 200 OK · { data }
+kong -->> ui -- : Chuyển HTTP 200 OK · hồ sơ mới
+ui -> ui : Cập nhật chi tiết và gọi loadData
+ui -->> admin -- : Thông báo cập nhật thành công
+@enduml

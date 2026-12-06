@@ -7,6 +7,8 @@ description: Tạo hoặc cập nhật bảng đặc tả use case hai cột cho
 
 **TÔN CHỈ LÀ MAP 100% GIỐNG CODE!**
 
+Áp dụng [phạm vi báo cáo Chương 4](../datn-chapter4/SKILL.md#phạm-vi-báo-cáo) trước khi đối chiếu mã nguồn.
+
 1. Kiểm kê theo mục tiêu của từng tác nhân. Khi rà độ bao phủ, đi từ tuyến giao diện đang mở, các nút và biểu mẫu có xử lý thực, đối chiếu tới phân quyền, hành vi và kết quả trong code. Dùng [danh mục hình](../datn-chapter4/output/DANH-MUC-HINH.md) để tìm nguồn và luồng đã đặc tả. Gộp các bước phục vụ cùng mục tiêu, kể cả khi luồng đi qua nhiều endpoint hoặc dịch vụ. Ghi rõ phạm vi kiểm kê và đánh dấu use case chỉ có điểm vào API. Giữ mã đã có khi bổ sung mục tiêu còn thiếu.
 2. Tìm thao tác thực tế từ UI và API rồi kiểm tra phân quyền, điều kiện, nhánh và trạng thái trong implementation. Dùng đúng role từ enum/guard trong hàng Tác nhân và giữ nguyên mã trạng thái, lỗi, service và endpoint khi đề cập. Nội dung thiết kế dự kiến được ghi riêng nếu người dùng yêu cầu. Áp dụng [quy tắc đối chiếu mã](../datn-chapter4/references/map-code.md) và [hướng dẫn microservice](../datn-chapter4/references/microservices.md).
 3. Viết một bảng hai cột cho mỗi use case theo [mẫu tiếp nhận](references/bang-mau.md). Giữ bảy dòng của mẫu gốc theo thứ tự **Tên trường hợp**, **Mô tả**, **Tác nhân**, **Điều kiện tiên quyết**, **Kết quả sau**, **Luồng sự kiện chính**, **Ngoại lệ**. Điều kiện tiên quyết là trạng thái có sẵn trước bước đầu. Kết quả sau là dữ liệu hoặc trạng thái quan sát được khi luồng hoàn tất.

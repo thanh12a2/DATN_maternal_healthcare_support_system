@@ -2,9 +2,13 @@
 
 Hệ thống hỗ trợ chăm sóc sức khỏe thai phụ, bản code `9057d4d`. Mỗi hình có SVG để chèn vào Word và mã PlantUML để chỉnh sửa. Các nhóm có nhiều quan hệ được tách thành từng phần. Tên phần mở ảnh SVG và liên kết Mã mở tệp PlantUML tương ứng.
 
+## 4.2.1 Sơ đồ use case tổng quan
+
+Biểu đồ gồm 7 tác nhân, 27 use case và 5 quan hệ kế thừa về tác nhân chung `User`. [Ảnh PNG](../../../trung/4-2-1-use-case-tong-quan.png) · [Ảnh SVG](../../../trung/4-2-1-use-case-tong-quan.svg) · [PlantUML](../../../trung/4-2-1-use-case-tong-quan.puml)
+
 ## 4.2.2 Đặc tả use case
 
-[53 bảng đặc tả](use-case/DAC-TA-USE-CASE.md) gồm UC-01 đến UC-53. Danh mục biểu đồ tuần tự dưới đây dẫn đến các mã UC-01 đến UC-27.
+[52 bảng đặc tả](use-case/DAC-TA-USE-CASE.md) dùng các mã use case đã cấp. Danh mục biểu đồ tuần tự dưới đây dẫn đến các mã UC-01 đến UC-27.
 
 [Đối chiếu quan hệ](DOI-CHIEU-QUAN-HE.md) dẫn trực tiếp tới mã nguồn của 88 liên kết nét đứt. Nét liền trong hình lớp lấy từ Prisma. Chân quạ trong ERD lấy từ khóa ngoại PostgreSQL.
 

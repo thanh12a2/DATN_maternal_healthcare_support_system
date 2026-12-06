@@ -1,0 +1,81 @@
+@startuml
+' frontend/src/modules/admin/pages/AdminUsersPage.tsx: handleCreate, loadData
+' frontend/src/services/adminUsers.ts: createAdminUser, listAdminUsers
+' services/apps/auth-service/src/admin-users/admin-users.controller.ts: createUser
+' services/apps/auth-service/src/admin-users/guards/admin-auth.guard.ts: canActivate
+' services/apps/auth-service/src/admin-users/admin-users.service.ts: createUser
+' docs/api-specs/kong.yml: auth-service-route (strip_path: false)
+' Xem các nhánh quyền, trùng email và ghi nhật ký bất đồng bộ trong dacta-trung.md.
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam style strictuml
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #33383B
+  LifeLineBackgroundColor #7ACFF4
+  ParticipantPadding 10
+  MessageAlign center
+}
+<style>
+sequenceDiagram {
+  boundary {
+    BackgroundColor #7ACFF4
+  }
+  control {
+    BackgroundColor #7ACFF4
+  }
+  entity {
+    BackgroundColor #7ACFF4
+  }
+}
+</style>
+skinparam maxMessageSize 158
+
+ 
+actor "Admin" as admin
+boundary "AdminUsersPage" as ui
+participant "API Gateway" as kong
+participant "Authentication service" as nest
+control "AdminAuthGuard" as guard
+control "AdminUsersController" as api
+control "AdminUsersService" as svc
+control "PasswordHasherService" as hasher
+entity "PrismaService\n(auth-service)" as db
+
+autonumber "0:"
+admin -> ui : Chọn tạo tài khoản mới
+ui -->> admin : Mở biểu mẫu · email, mật khẩu, vai trò
+admin -> ui ++ : Xác nhận tạo · email, mật khẩu, vai trò
+ui -> ui : Kiểm tra email và xác nhận mật khẩu\nGọi handleCreate · status ACTIVE
+ui -> kong ++ : Gọi POST /auth/admin/users\n· { email, password, role, status }
+kong -> nest ++ : Chuyển POST /auth/admin/users
+nest -> guard ++ : Kiểm tra AdminAuthGuard · Bearer token
+guard -> guard : Gọi verifyAccessToken · ADMIN
+guard -> db ++ : Gọi account.findUnique · userId
+db -->> guard -- : Trả trạng thái và vai trò
+guard -->> nest -- : Cho phép xử lý · ADMIN đang hoạt động
+nest -> api ++ : Gọi createUser · yêu cầu đã qua guard
+api -> svc ++ : Gọi createUser · CreateUserDto
+svc -> svc : Chuẩn hóa email
+svc -> db ++ : Gọi account.findUnique · email
+db -->> svc -- : Trả null · email chưa tồn tại
+svc -> db ++ : Gọi role.findUnique · code
+db -->> svc -- : Trả role · id
+svc -> hasher ++ : Gọi hashPassword · password
+hasher -->> svc -- : Trả passwordHash
+svc -> db ++ : Gọi $transaction · account.create\n· Account, Credential, AccountRole
+db -->> svc -- : Trả account và role
+svc -->> api -- : Trả UserSummaryDto
+api -->> nest -- : Trả UserSummaryDto
+nest -->> kong -- : Trả HTTP 201 Created · tài khoản mới
+kong -->> ui -- : Chuyển HTTP 201 Created · tài khoản mới
+ui -> ui : Gọi loadData để tải lại danh sách
+ui -->> admin -- : Thông báo tạo thành công
+@enduml
