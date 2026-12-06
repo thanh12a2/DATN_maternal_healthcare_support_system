@@ -1,0 +1,116 @@
+@startuml
+' mvp · 2144b7a3991fbf6b39b23348517e90641267c47e
+' frontend/src/shared/components/portal/PublicPortalHeader.tsx:94; frontend/src/services/specialty.ts:28
+' frontend/src/modules/patient/pages/PatientSpecialtyDetailPage.tsx:399,424,514,887
+' frontend/src/modules/patient/pages/PatientServiceDetailPage.tsx:153
+' services/apps/doctor-service/src/doctors/doctor.controller.ts:79,98; doctor.service.ts · listDoctors, listSpecialties
+' services/apps/service-catalog-service/src/catalog/catalog-public.controller.ts:12; catalog.service.ts:40,162
+' Nguồn danh mục: GET /api/doctors/specialties → listSpecialties → specialty.findMany.
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontColor #202427
+skinparam sequenceMessageAlign center
+skinparam sequence {
+  ArrowColor #202427
+  LifeLineBorderColor #53595D
+  LifeLineBackgroundColor #7ACFF4
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+}
+' Kong: docs/api-specs/kong.yml · Vite: frontend/vite.config.ts
+title UC-03 – Người dùng tra cứu chuyên khoa, bác sĩ, dịch vụ và bảng giá
+actor "Người dùng (khách hoặc thai phụ)" as a #7ACFF4
+boundary "PublicPortalHeader.tsx" as hdr #7ACFF4
+boundary "PatientSpecialtyDetailPage.tsx" as sp #7ACFF4
+boundary "PatientServiceDetailPage.tsx" as detail #7ACFF4
+control "API Gateway (Kong)" as gw #7ACFF4
+control "DoctorController" as dc #7ACFF4
+control "DoctorDomainService" as ds #7ACFF4
+control "CatalogPublicController" as cc #7ACFF4
+control "CatalogService" as cs #7ACFF4
+autonumber 1 1 "0:"
+a -> hdr : Chọn “Chuyên khoa”
+activate hdr
+hdr -->> a : Hiển thị chuyên khoa
+deactivate hdr
+a -> hdr : Chọn chuyên khoa
+activate hdr
+hdr -> sp : Mở chuyên khoa
+deactivate hdr
+activate sp
+sp -->> a : Hiển thị tổng quan
+' fetchSpecialties() tái sử dụng cache đã nạp từ menu. Hai request tiếp theo được khởi tạo độc lập.
+' GET /api/doctors?specialtyId={id} -> GET /doctors
+sp ->> gw : Gọi lấy bác sĩ
+activate gw
+gw -> dc : Chuyển GET /doctors
+activate dc
+' GET /api/catalog/services?specialtyId={id} -> GET /services
+sp ->> gw : Gọi lấy dịch vụ
+gw -> cc : Chuyển GET /services
+activate cc
+dc -> ds : Gọi listDoctors()
+activate ds
+ds -> ds : isClinicOperator()
+ds -> ds : publicView()
+ds -->> dc : Trả về
+deactivate ds
+dc -->> gw : Trả danh sách bác sĩ
+deactivate dc
+gw -->> sp : Chuyển phản hồi
+cc -> cs : Gọi listPublicServices()
+activate cs
+cs -> cs : presentService()
+cs -->> cc : Trả về
+deactivate cs
+cc -->> gw : Trả danh sách dịch vụ
+deactivate cc
+gw -->> sp : Chuyển phản hồi
+deactivate gw
+deactivate sp
+a -> sp : Chọn “Danh sách bác sĩ”
+activate sp
+sp -->> a : Hiển thị bác sĩ
+deactivate sp
+a -> sp : Chọn “Xem hồ sơ”
+activate sp
+sp -->> a : Hiển thị hồ sơ bác sĩ
+deactivate sp
+a -> sp : Đóng hồ sơ
+activate sp
+deactivate sp
+a -> sp : Chọn “Dịch vụ”
+activate sp
+sp -->> a : Hiển thị dịch vụ
+deactivate sp
+a -> sp : Chọn “Xem chi tiết”
+activate sp
+sp -> detail : Mở dịch vụ
+activate detail
+deactivate sp
+' GET /api/catalog/services/{id} -> GET /services/{id}
+detail -> gw : Gọi lấy chi tiết
+activate gw
+gw -> cc : Chuyển GET /services/{id}
+activate cc
+cc -> cs : Gọi getPublicService()
+activate cs
+cs -> cs : findServiceByIdOrSlug()
+cs -> cs : presentService()
+cs -->> cc : Trả về
+deactivate cs
+cc -->> gw : Trả dịch vụ và giá
+deactivate cc
+gw -->> detail : Chuyển phản hồi
+deactivate gw
+detail -->> a : Hiển thị dịch vụ
+deactivate detail
+a -> detail : Chọn “Bảng giá”
+activate detail
+detail -->> a : Hiển thị bảng giá
+deactivate detail
+@enduml

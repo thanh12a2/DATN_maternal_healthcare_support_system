@@ -1,0 +1,166 @@
+@startuml
+' mvp · 2144b7a3991fbf6b39b23348517e90641267c47e
+' frontend/src/modules/patient/pages/PatientAppointmentsPage.tsx:293,837,1128,1180,1390
+' Khi tải danh sách: đồng thời tra bác sĩ, chuyên khoa và hồ sơ của tôi; sau đó bổ sung hàng đợi và hóa đơn.
+' Khi mở phiếu: đồng thời tải lịch, hồ sơ, số thứ tự và bác sĩ; tiếp theo tra hóa đơn theo lịch.
+' frontend/src/shared/components/portal/PatientReportImageModal.tsx:41,46; ClinicalOrdersResultModal.tsx:44,83
+' services/apps/appointment-service/src/appointments/appointment.controller.ts:178,191; frontend/src/services/clinicalReport.ts:99
+' services/apps/document-service/src/document.controller.ts:67,89; document.service.ts:355; clinical-results.service.ts:326
+' services/apps/medical-record-service/src/medical/medical.controller.ts:47; medical.service.ts:360
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontColor #202427
+skinparam sequenceMessageAlign center
+skinparam sequence {
+  ArrowColor #202427
+  LifeLineBorderColor #53595D
+  LifeLineBackgroundColor #7ACFF4
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+}
+' Kong: docs/api-specs/kong.yml · Vite: frontend/vite.config.ts
+title UC-14 – Thai phụ xem kết quả khám
+actor "Thai phụ" as a #7ACFF4
+boundary "PatientAppointmentsPage.tsx" as list #7ACFF4
+boundary "AppointmentDetailPage" as ticket #7ACFF4
+boundary "PatientReportImageModal.tsx" as report #7ACFF4
+boundary "ClinicalOrdersResultModal.tsx" as orders #7ACFF4
+control "API Gateway (Kong)" as gw #7ACFF4
+control "AppointmentController" as ac #7ACFF4
+control "AppointmentDomainService" as asvc #7ACFF4
+control "DocumentController" as doc #7ACFF4
+control "DocumentService" as ds #7ACFF4
+control "MedicalController" as mc #7ACFF4
+control "MedicalDomainService" as ms #7ACFF4
+control "ClinicalResultsController" as cls #7ACFF4
+control "ClinicalResultsService" as files #7ACFF4
+autonumber 1 1 "0:"
+a -> list : Chọn “Lịch hẹn của tôi”
+activate list
+' GET /api/appointment/appointments -> GET /appointments
+list -> gw : Gọi lấy lịch hẹn
+activate gw
+gw -> ac : Chuyển GET /appointments
+activate ac
+ac -> asvc : Gọi list()
+activate asvc
+asvc -> asvc : resolvePatientId()
+asvc -->> ac : Trả về
+deactivate asvc
+ac -->> gw : Trả lịch hẹn
+deactivate ac
+gw -->> list : Chuyển phản hồi
+deactivate gw
+list -->> a : Hiển thị lịch hẹn
+deactivate list
+a -> list : Chọn “Lịch sử khám”
+activate list
+list -->> a : Hiển thị lịch sử khám
+deactivate list
+a -> list : Chọn “Phiếu hẹn”
+activate list
+list -> ticket : Mở phiếu hẹn
+deactivate list
+activate ticket
+' GET /api/appointment/appointments/{id} -> GET /appointments/{id}
+ticket -> gw : Gọi lấy lịch hẹn
+activate gw
+gw -> ac : Chuyển GET /appointments/{id}
+activate ac
+ac -> asvc : Gọi get()
+activate asvc
+asvc -> asvc : authorizePatient()
+asvc -->> ac : Trả về
+deactivate asvc
+ac -->> gw : Trả lịch hẹn
+deactivate ac
+gw -->> ticket : Chuyển phản hồi
+deactivate gw
+ticket -->> a : Hiển thị phiếu hẹn
+deactivate ticket
+a -> ticket : Chọn “Phiếu kết quả khám”
+activate ticket
+' GET /api/documents/encounter-reports/{encounterId} -> GET /encounter-reports/{encounterId}
+ticket -> gw : Gọi lấy phiếu kết quả
+activate gw
+gw -> doc : Chuyển GET /encounter-reports/{encounterId}
+activate doc
+doc -> ds : Gọi getEncounterReportRest()
+activate ds
+ds -> ds : authorizeDocument()
+ds -->> doc : Trả về
+deactivate ds
+doc -->> gw : Trả mã phiếu
+deactivate doc
+gw -->> ticket : Chuyển phản hồi
+deactivate gw
+ticket -> report : Mở phiếu
+activate report
+deactivate ticket
+' GET /api/documents/{id}/content?format=pdf -> GET /api/documents/{id}/content
+report -> gw : Gọi lấy tệp PDF
+activate gw
+gw -> doc : Chuyển GET /api/documents/{id}/content
+activate doc
+doc -> ds : Gọi getContent()
+activate ds
+ds -> ds : authorizeDocument()
+ds -->> doc : Trả về
+deactivate ds
+doc -->> gw : Trả tệp PDF
+deactivate doc
+gw -->> report : Chuyển phản hồi
+deactivate gw
+report -->> a : Hiển thị phiếu kết quả
+deactivate report
+a -> report : Đóng phiếu
+activate report
+deactivate report
+a -> ticket : Chọn “Kết quả chỉ định”
+activate ticket
+ticket -> orders : Mở danh sách
+activate orders
+deactivate ticket
+' GET /api/medical-records/encounters/{id} -> GET /encounters/{id}
+orders -> gw : Gọi lấy hồ sơ khám
+activate gw
+gw -> mc : Chuyển GET /encounters/{id}
+activate mc
+mc -> ms : Gọi assertReadAccess()
+activate ms
+ms -->> mc : Trả về
+deactivate ms
+mc -> ms : Gọi getEncounter()
+activate ms
+ms -> ms : viewEncounter()
+ms -->> mc : Trả về
+deactivate ms
+mc -->> gw : Trả chỉ định
+deactivate mc
+gw -->> orders : Chuyển phản hồi
+deactivate gw
+orders -->> a : Hiển thị danh sách chỉ định
+deactivate orders
+a -> orders : Chọn “Xem kết quả”
+activate orders
+' GET /api/documents/clinical-results/{encounterId}/{id}/content -> GET /clinical-results/{encounterId}/{id}/content
+orders -> gw : Gọi lấy tệp kết quả
+activate gw
+gw -> cls : Chuyển GET /clinical-results/{encounterId}/{id}/content
+activate cls
+cls -> files : Gọi content()
+activate files
+files -> files : authorize()
+files -->> cls : Trả về
+deactivate files
+cls -->> gw : Trả tệp
+deactivate cls
+gw -->> orders : Chuyển phản hồi
+deactivate gw
+orders -->> a : Hiển thị kết quả chỉ định
+deactivate orders
+@enduml
