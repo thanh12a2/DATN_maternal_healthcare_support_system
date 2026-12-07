@@ -79,20 +79,17 @@ describe('patient landing document adapter', () => {
     data.errors = ['dịch vụ'];
     const doc = parse(buildLandingDocument(data));
     expect(doc.querySelector('#vas')?.getAttribute('href')).toBe('/dat-lich');
-    expect(doc.querySelector('#cylCta')?.getAttribute('href')).toBe(
-      '/dat-lich',
-    );
+    expect(doc.querySelector('.landing-doctor-fallback a')?.getAttribute('href')).toBe('/dat-lich');
     expect(doc.querySelector('#ag a')?.getAttribute('href')).toBe(
       '/chuyen-khoa/specialty-0',
     );
-    expect(doc.querySelector('#dv a')?.getAttribute('href')).toBe(
-      '/dich-vu/service-1',
-    );
-    expect(doc.querySelector('#dv')?.textContent).toContain('250.000');
+    expect(doc.querySelector('#bs a[href="/bac-si"]')?.textContent).toContain('Xem danh sách bác sĩ');
+    expect(doc.querySelector('#dv, #why, #ts, #fb')).toBeNull();
+    expect(Array.from(doc.scripts, script => script.textContent).join('')).not.toContain("document.querySelector('#cyl')");
     expect(doc.querySelector('#retry-public')).not.toBeNull();
     expect(doc.querySelector('body > nav')).toBeNull();
     expect(doc.querySelector('#patient-summary')).not.toBeNull();
-    expect(doc.querySelectorAll('[data-count-to]')).toHaveLength(3);
+    expect(doc.querySelector('#patient-summary [data-count-to]')).toBeNull();
     expect(doc.querySelector('.ag-m')?.getAttribute('style')).toContain(
       '/images/pregnancy-7089337.jpg',
     );
@@ -121,9 +118,10 @@ describe('patient landing document adapter', () => {
     const hostile = '</script><img src=x onerror=alert(1)> $&';
     data.doctors[0].profile!.fullName = hostile;
     data.doctors[0].specialties![0].name = hostile;
-    data.services[0].name = hostile;
+    data.specialties[0].name = hostile;
     const doc = parse(buildLandingDocument(data));
-    expect(doc.querySelector('#dv h3')?.textContent).toBe(hostile);
+    expect(doc.querySelector('#ag h3')?.textContent).toBe(hostile);
+    expect(doc.querySelector('.landing-doctor-fallback h3')?.textContent).toBe(hostile);
     expect(doc.querySelectorAll('[onerror]')).toHaveLength(0);
     expect(doc.querySelectorAll('script')).toHaveLength(
       parse(buildLandingDocument(fixture(1))).querySelectorAll('script').length,

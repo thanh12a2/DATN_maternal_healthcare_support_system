@@ -28,11 +28,15 @@ function requestData(path: string) {
 }
 
 beforeEach(() => {
+  vi.setSystemTime(new Date('2026-11-23T05:00:00Z'));
   vi.clearAllMocks();
   mocks.path = '/workspace/clinic_manager/overview';
   mocks.request.mockImplementation(async (path: string) => requestData(path));
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 function mount() {
   return render(<ConfigProvider theme={{ token: { motion: false } }}><ClinicManagerScheduleWorkspace /></ConfigProvider>);

@@ -8,6 +8,7 @@ export type ChatbotResponseType =
   | 'safety_alert'
   | 'retrieval_empty'
   | 'below_threshold'
+  | 'provider_incomplete'
   | 'incomplete_evidence'
   | 'missing_context'
   | 'generator_refusal'
@@ -21,40 +22,12 @@ export type ChatbotResponseType =
 export interface ChatbotResponse {
   answer: string;
   response_type?: ChatbotResponseType;
-  evidence_status?: string;
-  completion_status?: string;
-  verification_status?: string;
-  decision_reason?: string;
   request_id?: string;
   conversation_id?: string;
-  client_request_id?: string;
   turn_id?: string;
   guest_session_token?: string;
-  latency?: { total_seconds: number };
-  method?: string;
   insufficient_evidence?: boolean;
   safety_level?: string | null;
-  safety_rule_ids?: string[];
-  safety_source_ids?: string[];
-  safety_rule_version?: string | null;
-  safety_review_status?: string | null;
-  citations?: ChatbotCitation[];
-  sources?: ChatbotSource[];
-}
-
-export interface ChatbotCitation {
-  marker: string;
-  source_id: string;
-  mapping_status: 'mapped' | 'unresolved';
-}
-
-export interface ChatbotSource {
-  id: string;
-  title: string;
-  source_file: string | null;
-  chunk_ids: string[];
-  citation_markers: string[];
-  mapping_status: 'mapped' | 'unresolved';
 }
 
 export interface ChatbotMessage {
@@ -65,8 +38,6 @@ export interface ChatbotMessage {
   responseType?: ChatbotResponseType;
   safetyLevel?: string | null;
   requestId?: string;
-  citations?: ChatbotCitation[];
-  sources?: ChatbotSource[];
   timestamp: Date;
 }
 

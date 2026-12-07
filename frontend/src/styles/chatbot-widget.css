@@ -295,7 +295,7 @@
   scrollbar-width: thin;
 }
 .chatbot-markdown-table-wrap:focus-visible { outline: 2px solid var(--accent, #6a8de6); outline-offset: 2px; }
-.chatbot-markdown-table-wrap table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 0.92em; }
+.chatbot-markdown-table-wrap table { width: 100%; table-layout: fixed; overflow-wrap: anywhere; border-collapse: collapse; font-size: 0.92em; }
 .chatbot-markdown-table-wrap th,
 .chatbot-markdown-table-wrap td { padding: 0.45em 0.6em; border: 1px solid color-mix(in oklch, var(--accent, #6a8de6) 14%, transparent); text-align: left; vertical-align: top; }
 .chatbot-markdown-table-wrap th { background: color-mix(in oklch, var(--accent, #6a8de6) 8%, var(--surface, #fff)); }
@@ -561,4 +561,24 @@
   .chatbot-send-spinner {
     animation-duration: 0.01ms !important;
   }
+}
+
+.chatbot-comparison-cards { display: none; }
+.chatbot-msg-content, .chatbot-msg-bubble { min-width: 0; overflow-wrap: anywhere; }
+.chatbot-msg-content pre { white-space: pre-wrap; }
+
+@media (max-width: 600px) {
+  .chatbot-markdown-table-wrap { display: none; }
+  .chatbot-comparison-cards { display: block; }
+  .chatbot-comparison-cards dl {
+    margin: 0.6em 0;
+    padding: 0.65em;
+    border: 1px solid color-mix(in oklch, var(--accent, #6a8de6) 24%, transparent);
+    border-radius: 0.55em;
+  }
+  .chatbot-comparison-cards dl:first-child { margin-top: 0; }
+  .chatbot-comparison-cards dt { font-weight: 700; }
+  .chatbot-comparison-cards dd { margin: 0 0 0.6em; }
+  .chatbot-comparison-cards dd:last-child { margin-bottom: 0; }
+  .chatbot-comparison-cards dl > div + div { margin-top: 0.6em; }
 }
