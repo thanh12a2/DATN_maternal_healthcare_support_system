@@ -1,0 +1,61 @@
+@startuml
+actor DOCTOR
+boundary DoctorDesk
+control "operations.ts" as operations_ts
+control Kong
+control QueueController
+control QueueDomainService
+control QueueRealtimeService
+entity QueuePrismaService
+DOCTOR -> DoctorDesk ++ : 1 Chọn nút Gọi số tiếp theo
+DoctorDesk -> operations_ts ++ : 2 Gọi callReceptionNext(stageId)
+operations_ts -> Kong ++ : 3 Gọi POST /api/queue/stages/:stageId/call-next
+Kong -> QueueController ++ : 4 Chuyển yêu cầu gọi số
+QueueController -> QueueDomainService ++ : 5 Gọi callNext(stageId, userId)
+QueueDomainService -> QueuePrismaService ++ : 6 Gọi queueStage.findFirst()
+QueuePrismaService --> QueueDomainService : 7 Trả công đoạn
+QueueDomainService -> QueuePrismaService : 8 Gọi stageTicket.findFirst()
+QueuePrismaService --> QueueDomainService : 9 Trả lượt WAITING
+QueueDomainService -> QueuePrismaService : 10 Gọi stageTicket.updateMany()
+QueuePrismaService --> QueueDomainService : 11 Trả kết quả cập nhật CALLED
+QueueDomainService -> QueuePrismaService : 12 Gọi callAttempt.create()
+QueuePrismaService --> QueueDomainService : 13 Trả kết quả ghi lần gọi
+QueueDomainService -> QueuePrismaService : 14 Gọi queueJourney.findUniqueOrThrow()
+QueuePrismaService --> QueueDomainService : 15 Trả thông tin hành trình khám
+QueueDomainService -> QueuePrismaService : 16 Gọi queueOutbox.create()
+QueuePrismaService --> QueueDomainService : 17 Trả kết quả ghi sự kiện
+QueueDomainService -> QueuePrismaService : 18 Gọi stageTicket.findUnique()
+QueuePrismaService --> QueueDomainService : 19 Trả lượt đã gọi
+QueueDomainService --> QueueController : 20 Trả ticket
+QueueController -> QueueDomainService : 21 Gọi notifyTicketChange(ticket.id, eventType)
+QueueDomainService -> QueuePrismaService : 22 Gọi stageTicket.findUnique()
+QueuePrismaService --> QueueDomainService : 23 Trả thông tin ticket
+QueueDomainService -> QueueRealtimeService ++ : 24 Gọi publish(patientId, event)
+QueueRealtimeService --> QueueDomainService : 25 Hoàn tất thông báo
+QueueDomainService --> QueueController : 26 Hoàn tất thông báo
+QueueController --> Kong : 27 Trả ticket đã gọi
+Kong --> operations_ts : 28 Chuyển ticket
+operations_ts --> DoctorDesk : 29 Trả ticket
+DoctorDesk --> DOCTOR ++ : 30 Hiển thị số phiếu và phòng khám
+DoctorDesk -> operations_ts : 31 loadData() gọi listReceptionQueueStages()
+operations_ts -> Kong : 32 Gọi GET /api/queue/stages
+Kong -> QueueController : 33 Chuyển yêu cầu lấy công đoạn
+QueueController -> QueueDomainService : 34 Gọi listStages()
+QueueDomainService -> QueuePrismaService : 35 Đọc queueStage
+QueuePrismaService --> QueueDomainService : 36 Trả danh sách công đoạn
+QueueDomainService --> QueueController : 37 Trả danh sách công đoạn
+QueueController --> Kong : 38 Trả danh sách công đoạn
+Kong --> operations_ts : 39 Chuyển danh sách công đoạn
+operations_ts --> DoctorDesk : 40 Trả danh sách công đoạn
+DoctorDesk -> operations_ts : 41 Gọi listReceptionStageTickets(stageId)
+operations_ts -> Kong : 42 Gọi GET /api/queue/stages/:stageId/tickets
+Kong -> QueueController : 43 Chuyển yêu cầu lấy lượt chờ
+QueueController -> QueueDomainService : 44 Gọi listStageTickets(stageId, query)
+QueueDomainService -> QueuePrismaService : 45 Đọc stageTicket
+QueuePrismaService --> QueueDomainService : 46 Trả danh sách lượt khám
+QueueDomainService --> QueueController : 47 Trả danh sách lượt khám
+QueueController --> Kong : 48 Trả danh sách lượt khám
+Kong --> operations_ts : 49 Chuyển danh sách lượt khám
+operations_ts --> DoctorDesk : 50 Trả danh sách lượt khám
+DoctorDesk --> DOCTOR : 51 Hiển thị hàng chờ được cập nhật
+@enduml

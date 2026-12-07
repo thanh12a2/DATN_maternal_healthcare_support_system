@@ -1,0 +1,100 @@
+@startuml
+' Nhánh mvp, HEAD 7de6ba1; workspace có thay đổi chưa commit.
+' LoginForm.tsx, AuthPage.tsx, AuthSessionProvider.tsx, auth.service.ts
+title UC-15 - Người dùng đăng nhập
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontColor #202427
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #202427
+  LifeLineBackgroundColor #7ACFF4
+}
+actor "User" as user
+boundary "LoginForm" as form
+control "AuthPage" as page
+control "AuthSessionProvider" as session
+control "auth.ts" as client
+control "Kong" as gateway
+control "AuthController" as controller
+control "AuthService" as service
+control "AccountsRepository" as accounts
+control "PasswordHasherService" as hasher
+control "AccessTokenService" as token
+control "SessionsService" as sessions
+control "SessionsRepository" as sessionRepo
+entity "PrismaService" as db
+autonumber 1 1 "0:"
+user -> form: Chọn nút Đăng nhập
+activate user
+activate form
+form -> page: Gọi login(values, remember) sau kiểm tra biểu mẫu
+activate page
+page -> session: Gọi signIn(values, remember)
+activate session
+session -> client: Gọi login(values)
+activate client
+client -> gateway: Gọi POST /auth/login
+activate gateway
+gateway -> controller: Chuyển POST /auth/login
+activate controller
+controller -> service: Gọi login(loginDto)
+activate service
+service -> accounts: Gọi findAccountForLoginByEmail(email)
+activate accounts
+accounts -> db: Đọc tài khoản, thông tin xác thực và vai trò
+activate db
+db -->> accounts: Trả dữ liệu tài khoản
+deactivate db
+accounts -->> service: Trả account
+deactivate accounts
+service -> hasher: Gọi verifyPassword(passwordHash, password)
+activate hasher
+hasher -->> service: Trả kết quả xác minh
+deactivate hasher
+service -> accounts: Gọi markLastLoginAt(userId, thời điểm)
+activate accounts
+accounts -> db: Cập nhật thời điểm đăng nhập
+activate db
+db -->> accounts: Trả kết quả cập nhật
+deactivate db
+accounts -->> service: Hoàn tất cập nhật
+deactivate accounts
+service -> token: Gọi signAccessToken(userId, role)
+activate token
+token -->> service: Trả accessToken
+deactivate token
+service -> sessions: Gọi createRefreshSession(userId)
+activate sessions
+sessions -> sessionRepo: Gọi createSession(input)
+activate sessionRepo
+sessionRepo -> db: Tạo authSession
+activate db
+db -->> sessionRepo: Trả phiên đã tạo
+deactivate db
+sessionRepo -->> sessions: Trả sessionId
+deactivate sessionRepo
+sessions -->> service: Trả refreshToken
+deactivate sessions
+service -->> controller: Trả accessToken, refreshToken và user
+deactivate service
+controller -->> gateway: Trả HTTP 200 OK
+deactivate controller
+gateway -->> client: Chuyển kết quả đăng nhập
+deactivate gateway
+client -->> session: Trả phiên và user
+deactivate client
+session -->> page: Lưu phiên theo lựa chọn và trả user
+deactivate session
+page -->> user: Điều hướng tới trang phù hợp với vai trò
+page -->> form: Hoàn tất xử lý đăng nhập
+deactivate page
+deactivate form
+deactivate user
+@enduml

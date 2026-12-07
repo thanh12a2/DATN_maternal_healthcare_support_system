@@ -1,0 +1,127 @@
+@startuml
+' Đối chiếu workspace mvp / 7de6ba1; mã đang có thay đổi chưa commit.
+' frontend/src/modules/receptionist/components/RescheduleModal.tsx:178
+' frontend/src/services/receptionDesk.ts:1417
+' services/apps/appointment-service/src/appointments/appointment.service.ts:1105
+title UC-04 - Lễ tân đổi bác sĩ cho lịch hẹn
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontColor #202427
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #202427
+  LifeLineBackgroundColor #7ACFF4
+  ParticipantPadding 18
+}
+autonumber 1 1 "0:"
+actor "RECEPTIONIST" as u
+boundary "PatientCard" as card
+boundary "RescheduleModal" as ui
+boundary "ReceptionistWorkspacePage" as page
+control "receptionDesk.ts" as client
+participant "Kong" as kong
+control "AppointmentController" as ac
+control "ReceptionWorkAccess" as work
+control "ReceptionWorkGrpcController" as wgc
+control "ReceptionWorkService" as wsvc
+entity "PrismaService (receptionist)" as wdb
+control "AppointmentDomainService" as asvc
+entity "AppointmentPrismaService" as adb
+u -> card: Chọn Dời lịch / Đổi bác sĩ
+activate card
+activate u
+card -> ui: Mở RescheduleModal
+activate ui
+ui -> u: Hiển thị thông tin lịch và biểu mẫu
+u -> ui: Chọn ngày và bác sĩ
+ui -> client: Gọi fetchDoctorOccupiedSlots()
+activate client
+client -> kong: Gọi GET /api/appointment/appointments
+activate kong
+kong -> ac: Chuyển request
+activate ac
+ac -> asvc: Gọi list(q, a)
+activate asvc
+asvc -> adb: Đọc appointment theo khoảng ngày
+activate adb
+adb --> asvc: Trả dữ liệu
+deactivate adb
+asvc --> ac: Trả danh sách lịch
+deactivate asvc
+ac --> kong: Trả phản hồi
+deactivate ac
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> ui: Trả các giờ đã kín
+deactivate client
+ui -> u: Hiển thị giờ khả dụng và giờ kín
+u -> ui: Chọn bác sĩ khác, giữ giờ và xác nhận
+ui -> client: Gọi rescheduleAppointment(input)
+activate client
+client -> kong: Gọi POST /api/appointment/appointments/:id/reassign
+activate kong
+kong -> ac: Chuyển request
+activate ac
+ac -> work: Gọi run(id, userId, action)
+activate work
+work -> wgc: Gọi gRPC BeginOperation(appointmentId, accountId)
+activate wgc
+wgc -> wsvc: Gọi beginOperation(appointmentId, accountId)
+activate wsvc
+wsvc -> wdb: Khóa lịch và kiểm tra người xử lý
+activate wdb
+wdb --> wsvc: Trả kết quả khóa
+deactivate wdb
+wsvc --> wgc: Trả allowed và token
+deactivate wsvc
+wgc --> work: Trả allowed và token
+deactivate wgc
+
+work -> asvc: Gọi reassign(id, dto, auth, key)
+activate asvc
+' Xử lý nội bộ tại asvc: Gọi assertDoctorEligible()
+asvc -> adb: Gọi $transaction · cập nhật bác sĩ và lịch sử
+activate adb
+adb --> asvc: Trả lịch BOOKED
+deactivate adb
+asvc --> work: Trả lịch đã phân công
+deactivate asvc
+work -> wgc: Gọi gRPC EndOperation(token)
+activate wgc
+wgc -> wsvc: Gọi endOperation(token)
+activate wsvc
+wsvc -> wdb: Giải phóng khóa xử lý
+activate wdb
+wdb --> wsvc: Trả kết quả
+deactivate wdb
+wsvc --> wgc: Trả kết quả
+deactivate wsvc
+wgc --> work: Trả kết quả
+deactivate wgc
+
+work --> ac: Trả lịch
+deactivate work
+ac --> kong: Trả phản hồi
+deactivate ac
+kong --> client: Chuyển phản hồi
+deactivate kong
+client --> ui: Trả lịch đã đổi bác sĩ
+deactivate client
+ui -> card: Gọi onSuccess(updated)
+card -> page: Gọi onAppointmentUpdated(updated)
+activate page
+deactivate card
+page -> u: Hiển thị thông báo và lịch mới
+deactivate page
+ui -> u: Đóng cửa sổ
+deactivate ui
+deactivate u
+
+@enduml

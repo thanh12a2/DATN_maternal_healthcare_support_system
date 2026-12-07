@@ -1,0 +1,235 @@
+@startuml
+' Đối chiếu workspace mvp / 7de6ba1; mã đang có thay đổi chưa commit.
+' frontend/src/modules/receptionist/components/WalkInModal.tsx
+' frontend/src/services/receptionDesk.ts:1111
+' services/apps/receptionist-service/src/admission/admission.service.ts:31
+title UC-01 - Lễ tân đặt lịch khám tại quầy
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontColor #202427
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #202427
+  LifeLineBackgroundColor #7ACFF4
+  ParticipantPadding 18
+}
+autonumber 1 1 "0:"
+actor "RECEPTIONIST" as u
+boundary "ReceptionistWorkspacePage" as page
+boundary "WalkInModal" as ui
+control "receptionDesk.ts / operations.ts" as client
+participant "Kong" as kong
+control "PatientsController" as pc
+control "PatientsService" as ps
+entity "PatientDatabaseService" as pdb
+control "AppointmentController" as ac
+control "AppointmentDomainService" as asvc
+entity "AppointmentPrismaService" as adb
+control "AdmissionController" as rc
+control "AdmissionService" as rs
+control "AdmissionGrpcGateway" as grpc
+control "AppointmentGrpcController" as agrpc
+control "PatientGrpcController" as pgrpc
+entity "PrismaService (receptionist)" as rdb
+u -> page: Chọn + Tiếp nhận vãng lai
+activate u
+page -> ui: Mở WalkInModal
+activate ui
+ui -> u: Hiển thị biểu mẫu tiếp nhận
+u -> ui: [Bệnh nhân đã có hồ sơ] Nhập thông tin tìm người bệnh
+ui -> client: Gọi searchReceptionPatients()
+activate client
+client -> kong: Gọi POST /api/patients/search
+activate kong
+kong -> pc: Chuyển request
+activate pc
+pc -> ps: Gọi search(dto, auth, requestId)
+activate ps
+ps -> pdb: Đọc patient.findMany và count
+activate pdb
+pdb --> ps: Trả dữ liệu
+deactivate pdb
+ps --> pc: Trả danh sách người bệnh
+deactivate ps
+pc --> kong: Trả phản hồi
+deactivate pc
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> ui: Trả kết quả phù hợp
+deactivate client
+ui -> u: Hiển thị danh sách người bệnh
+u -> ui: Chọn người bệnh
+ui -> client: Gọi fetchPatientDetails(patientId)
+activate client
+client -> kong: [Hồ sơ chưa có trong bộ nhớ đệm] Gọi GET /api/patients/:patientId
+activate kong
+kong -> pc: Chuyển request
+activate pc
+pc -> ps: Gọi getById(patientId, auth, requestId)
+activate ps
+ps -> pdb: Đọc hồ sơ người bệnh
+activate pdb
+pdb --> ps: Trả dữ liệu
+deactivate pdb
+ps --> pc: Trả thông tin người bệnh
+deactivate ps
+pc --> kong: Trả phản hồi
+deactivate pc
+kong --> client: Chuyển phản hồi\n[Kết thúc nhánh Hồ sơ chưa có trong bộ nhớ đệm]
+deactivate kong
+
+client --> ui: Trả hồ sơ
+deactivate client
+ui -> u: Hiển thị thông tin người bệnh\n[Kết thúc nhánh Bệnh nhân đã có hồ sơ]
+u -> ui: [Bệnh nhân mới chưa có hồ sơ] Chọn bệnh nhân mới và nhập thông tin
+ui -> u: Hiển thị dữ liệu vừa nhập\n[Kết thúc nhánh Bệnh nhân mới chưa có hồ sơ]
+u -> ui: Chọn ngày, ca, bác sĩ và dịch vụ
+ui -> client: Gọi fetchDoctorOccupiedSlots()
+activate client
+client -> kong: Gọi GET /api/appointment/appointments
+activate kong
+kong -> ac: Chuyển request
+activate ac
+ac -> asvc: Gọi list(q, a)
+activate asvc
+asvc -> adb: Đọc lịch trong khoảng ngày
+activate adb
+adb --> asvc: Trả dữ liệu
+deactivate adb
+asvc --> ac: Trả các lịch đã đặt
+deactivate asvc
+ac --> kong: Trả phản hồi
+deactivate ac
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> ui: Trả giờ đã kín
+deactivate client
+ui -> u: Hiển thị khung giờ khám
+u -> ui: Chọn giờ và xác nhận tiếp nhận vãng lai
+ui -> page: Gọi onSubmit(payload)
+activate page
+page -> client: Gọi createWalkInAppointment(request, input)
+activate client
+client -> kong: [Bệnh nhân mới chưa có hồ sơ] Gọi POST /api/patients
+activate kong
+kong -> pc: Chuyển request
+activate pc
+pc -> ps: Gọi createByReceptionist(dto, key, auth, requestId)
+activate ps
+ps -> pdb: Ghi hồ sơ bệnh nhân
+activate pdb
+pdb --> ps: Trả dữ liệu
+deactivate pdb
+ps --> pc: Trả patientId
+deactivate ps
+pc --> kong: Trả phản hồi
+deactivate pc
+kong --> client: Chuyển phản hồi\n[Kết thúc nhánh Bệnh nhân mới chưa có hồ sơ]
+deactivate kong
+
+client -> kong: Gọi POST /api/appointment/slot-holds
+activate kong
+kong -> ac: Chuyển request
+activate ac
+ac -> asvc: Gọi createHold(dto, auth, key)
+activate asvc
+asvc -> adb: Tạo slotHold
+activate adb
+adb --> asvc: Trả dữ liệu
+deactivate adb
+asvc --> ac: Trả holdId
+deactivate asvc
+ac --> kong: Trả phản hồi
+deactivate ac
+kong --> client: Chuyển phản hồi
+deactivate kong
+client -> kong: Gọi POST /api/appointment/appointments
+activate kong
+kong -> ac: Chuyển request
+activate ac
+ac -> asvc: Gọi createAppointment(dto, auth, key)
+activate asvc
+asvc -> adb: Ghi appointment và outbox
+activate adb
+adb --> asvc: Trả dữ liệu
+deactivate adb
+asvc --> ac: Trả lịch BOOKED
+deactivate asvc
+ac --> kong: Trả phản hồi
+deactivate ac
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client -> kong: Gọi POST /api/reception/cases
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi openCase(input, auth)
+activate rs
+rs -> rdb: Đọc receptionCase.findFirst()
+activate rdb
+rdb --> rs: Trả hồ sơ hiện có
+deactivate rdb
+rs -> grpc: Gọi validateAppointment()
+activate grpc
+grpc -> agrpc: Gọi gRPC ValidateForAdmission
+activate agrpc
+agrpc --> grpc: Trả kết quả xác thực lịch
+deactivate agrpc
+grpc --> rs: Trả valid và thời gian hẹn
+deactivate grpc
+rs -> grpc: Gọi patientIdentity()
+activate grpc
+grpc -> pgrpc: Gọi gRPC GetPatientIdentity
+activate pgrpc
+pgrpc --> grpc: Trả danh tính người bệnh
+deactivate pgrpc
+grpc --> rs: Trả danh tính người bệnh
+deactivate grpc
+rs -> grpc: Gọi getAppointment()
+activate grpc
+grpc -> agrpc: Gọi gRPC GetAppointment
+activate agrpc
+agrpc --> grpc: Trả lịch hẹn
+deactivate agrpc
+grpc --> rs: Trả lịch hẹn
+deactivate grpc
+rs -> rdb: Gọi $transaction · khóa và kiểm tra thao tác
+activate rdb
+rdb --> rs: Trả kết quả khóa
+deactivate rdb
+rs -> grpc: Gọi validateAppointment() sau khi khóa
+activate grpc
+grpc -> agrpc: Gọi gRPC ValidateForAdmission
+activate agrpc
+agrpc --> grpc: Trả kết quả kiểm tra
+deactivate agrpc
+grpc --> rs: Trả kết quả kiểm tra
+deactivate grpc
+rs -> rdb: Tạo receptionCase OPEN và audit
+activate rdb
+rdb --> rs: Trả hồ sơ tiếp đón
+deactivate rdb
+rs --> rc: Trả case
+deactivate rs
+rc --> kong: Trả case
+deactivate rc
+kong --> client: Chuyển phản hồi
+deactivate kong
+client --> page: Trả lịch hoặc receptionWarning
+deactivate client
+page --> ui: Kết thúc onSubmit()
+deactivate ui
+deactivate page
+page -> u: Hiển thị mã lịch và thông báo
+deactivate u
+
+@enduml
