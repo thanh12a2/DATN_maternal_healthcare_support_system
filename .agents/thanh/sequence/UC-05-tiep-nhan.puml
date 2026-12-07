@@ -1,0 +1,176 @@
+@startuml
+' Đối chiếu workspace mvp / 7de6ba1; mã đang có thay đổi chưa commit.
+' frontend/src/modules/receptionist/pages/ReceptionistWorkspacePage.tsx:625
+' frontend/src/modules/receptionist/components/ReceptionCaseWork.tsx
+' services/apps/receptionist-service/src/admission/admission.service.ts
+title UC-05 - Lễ tân tiếp nhận người bệnh và xử lý công việc tiếp đón
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontColor #202427
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #202427
+  LifeLineBackgroundColor #7ACFF4
+  ParticipantPadding 18
+}
+autonumber 1 1 "0:"
+actor "RECEPTIONIST" as u
+boundary "PatientCard" as card
+boundary "ReceptionistWorkspacePage" as page
+boundary "ReceptionWorkBell / ReceptionCaseWork" as bell
+control "receptionDesk.ts / operations.ts" as client
+participant "Kong" as kong
+control "AdmissionController" as rc
+control "AdmissionService" as rs
+control "AdmissionGrpcGateway" as grpc
+control "ReceptionWorkController" as wc
+control "ReceptionWorkService" as ws
+entity "PrismaService (receptionist)" as db
+u -> page: Nhập thông tin và chọn Tìm kiếm
+activate u
+activate page
+page -> client: Gọi searchDesk(request, catalog, query)
+activate client
+client -> kong: Gọi GET /api/appointment/appointments
+activate kong
+kong --> client: Trả danh sách lịch hẹn
+deactivate kong
+opt Tìm theo thông tin người bệnh
+client -> kong: Gọi POST /api/patients/search
+activate kong
+kong --> client: Trả danh sách người bệnh
+deactivate kong
+end
+client -> kong: Gọi GET /api/appointment/appointments theo người bệnh
+activate kong
+kong --> client: Trả các lịch liên quan
+deactivate kong
+client --> page: Trả kết quả tìm kiếm
+deactivate client
+page -> u: Hiển thị người bệnh và lịch hẹn
+deactivate page
+u -> card: Chọn Ghi nhận đến
+activate card
+card -> page: Gọi onCheckIn(appointment)
+deactivate card
+activate page
+page -> client: Gọi openReceptionCase(request, input)
+activate client
+client -> kong: Gọi POST /api/reception/cases
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi openCase(input, auth)
+activate rs
+rs -> db: Đọc receptionCase.findFirst()
+activate db
+db --> rs: Trả hồ sơ hiện có
+deactivate db
+rs -> grpc: Gọi validateAppointment()
+activate grpc
+grpc --> rs: Trả kết quả kiểm tra lịch
+deactivate grpc
+rs -> grpc: Gọi patientIdentity()
+activate grpc
+grpc --> rs: Trả thông tin định danh
+deactivate grpc
+alt Chưa có hồ sơ
+rs -> grpc: Gọi getAppointment()
+activate grpc
+grpc --> rs: Trả lịch hẹn
+deactivate grpc
+rs -> db: Gọi $transaction · khóa lịch
+activate db
+db --> rs: Trả quyền tạo hồ sơ
+deactivate db
+rs -> grpc: Gọi validateAppointment() sau khi khóa
+activate grpc
+grpc --> rs: Trả kết quả kiểm tra
+deactivate grpc
+rs -> db: Tạo receptionCase OPEN và gắn người xử lý
+activate db
+db --> rs: Trả hồ sơ mới
+deactivate db
+else Đã có hồ sơ đang xử lý
+rs -> ws: Gọi claim(caseId, auth)
+activate ws
+ws -> db: Cập nhật người phụ trách
+activate db
+db --> ws: Trả kết quả nhận việc
+deactivate db
+ws --> rs: Trả kết quả
+deactivate ws
+end
+rs --> rc: Trả hồ sơ tiếp đón
+deactivate rs
+rc --> kong: Trả hồ sơ tiếp đón
+deactivate rc
+kong --> client: Chuyển phản hồi
+deactivate kong
+client --> page: Trả hồ sơ
+deactivate client
+page -> u: Hiển thị thông báo ghi nhận đến
+deactivate page
+opt Khi danh sách được tải hoặc có tín hiệu thay đổi
+bell -> kong: Gọi GET /api/reception/work
+activate bell
+activate kong
+kong -> wc: Chuyển request
+activate wc
+wc -> ws: Gọi list(auth, cursor)
+activate ws
+ws -> db: Đọc receptionCase và admission
+activate db
+db --> ws: Trả danh sách công việc
+deactivate db
+ws --> wc: Trả danh sách và trạng thái
+deactivate ws
+wc --> kong: Trả dữ liệu
+deactivate wc
+kong --> bell: Chuyển danh sách
+deactivate kong
+end
+u -> bell: Mở chuông công việc
+bell -> u: Hiển thị Tiếp nhận cần xử lý
+opt Hồ sơ chưa có người nhận
+u -> bell: Chọn Nhận xử lý
+bell -> kong: Gọi POST /api/reception/work/:id/claim
+activate kong
+kong -> wc: Chuyển request
+activate wc
+wc -> ws: Gọi claim(id, auth)
+activate ws
+ws -> db: Cập nhật workClaimedBy
+activate db
+db --> ws: Trả kết quả
+deactivate db
+ws --> wc: Trả success
+deactivate ws
+wc --> kong: Trả phản hồi
+deactivate wc
+kong --> bell: Chuyển phản hồi
+deactivate kong
+bell -> u: Hiển thị Bạn đang xử lý
+end
+u -> bell: Chọn Tiếp tục xử lý
+bell -> page: Gọi openWorkCase(item)
+deactivate bell
+activate page
+page -> client: Gọi loadPatientWorkspace(request, catalog, patientId)
+activate client
+client -> kong: Gọi API tải người bệnh và lịch liên kết
+activate kong
+kong --> client: Trả người bệnh và lịch
+deactivate kong
+client --> page: Trả thông tin hồ sơ
+deactivate client
+page -> u: Hiển thị người bệnh và lịch liên kết
+deactivate u
+deactivate page
+@enduml

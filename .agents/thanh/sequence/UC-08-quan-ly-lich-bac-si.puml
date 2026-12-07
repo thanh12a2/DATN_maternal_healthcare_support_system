@@ -1,0 +1,266 @@
+@startuml
+' Đối chiếu workspace mvp / 7de6ba1; mã đang có thay đổi chưa commit.
+' frontend/src/modules/clinic-manager/components/ClinicManagerScheduleWorkspace.tsx
+' frontend/src/modules/clinic-manager/components/DoctorScheduling.tsx
+' services/apps/doctor-service/src/doctors/doctor.service.ts
+title UC-08 - Quản lý phòng khám quản lý lịch làm việc của bác sĩ
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontColor #202427
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #202427
+  LifeLineBackgroundColor #7ACFF4
+  ParticipantPadding 18
+}
+autonumber 1 1 "0:"
+actor "CLINIC_MANAGER" as u
+boundary "ClinicManagerScheduleWorkspace" as workspace
+boundary "DoctorScheduling" as ui
+control "clinicManager.ts" as client
+participant "Kong" as kong
+control "DoctorController" as api
+control "DoctorDomainService" as svc
+entity "PrismaService (doctor)" as db
+u -> workspace: Mở Lịch toàn phòng khám và chọn tuần
+activate u
+' Xử lý nội bộ tại workspace: Gọi allDoctors()
+workspace -> client: Gọi listDoctors()
+activate client
+client -> kong: Gọi GET /api/doctors
+activate kong
+kong -> api: Chuyển request
+activate api
+api -> svc: Gọi listDoctors(query, actor)
+activate svc
+svc -> db: Đọc doctor.findMany
+activate db
+db --> svc: Trả dữ liệu
+deactivate db
+svc --> api: Trả danh sách bác sĩ
+deactivate svc
+api --> kong: Trả phản hồi
+deactivate api
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> workspace: Trả danh sách bác sĩ
+deactivate client
+workspace -> client: Gọi getManagedDoctorAvailability()
+activate client
+client -> kong: Gọi GET /api/doctors/:id/availability
+activate kong
+kong -> api: Chuyển request
+activate api
+api -> svc: Gọi listAvailability(id, query, actor)
+activate svc
+svc -> db: Đọc ca định kỳ và khoảng điều chỉnh
+activate db
+db --> svc: Trả dữ liệu
+deactivate db
+svc --> api: Trả giờ khả dụng
+deactivate svc
+api --> kong: Trả phản hồi
+deactivate api
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> workspace: Trả giờ làm
+deactivate client
+workspace -> u: Hiển thị lịch tuần
+u -> workspace: Chọn bác sĩ cần xếp ca
+workspace -> client: Gọi getDoctor() và listManagedDoctorSchedules()
+activate client
+client -> kong: Gọi GET /api/doctors/:id
+activate kong
+kong -> api: Chuyển request
+activate api
+api -> svc: Gọi getDoctor(id, actor)
+activate svc
+svc -> db: Đọc hồ sơ bác sĩ
+activate db
+db --> svc: Trả dữ liệu
+deactivate db
+svc --> api: Trả thông tin bác sĩ
+deactivate svc
+api --> kong: Trả phản hồi
+deactivate api
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client -> kong: Gọi GET /api/doctors/:id/schedules
+activate kong
+kong -> api: Chuyển request
+activate api
+api -> svc: Gọi listSchedules(id, query, actor)
+activate svc
+svc -> db: Đọc doctorSchedule
+activate db
+db --> svc: Trả dữ liệu
+deactivate db
+svc --> api: Trả ca định kỳ
+deactivate svc
+api --> kong: Trả phản hồi
+deactivate api
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> workspace: Trả thông tin và ca bác sĩ
+deactivate client
+workspace -> ui: Mở Xếp ca bác sĩ
+activate ui
+workspace -> u: Hiển thị Xếp ca bác sĩ
+alt Tạo ca định kỳ
+u -> ui: Nhập thông tin và chọn Tạo ca làm
+ui -> client: Gọi createManagedDoctorSchedule()
+activate client
+client -> kong: Gọi POST /api/doctors/:id/schedules
+activate kong
+kong -> api: Chuyển request
+activate api
+api -> svc: Gọi createSchedule(id, dto, actor, key, requestId)
+activate svc
+svc -> db: Ghi doctorSchedule và outbox
+activate db
+db --> svc: Trả dữ liệu
+deactivate db
+svc --> api: Trả ca vừa tạo
+deactivate svc
+api --> kong: Trả phản hồi
+deactivate api
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> ui: Trả ca làm
+deactivate client
+else Sửa ca định kỳ
+u -> ui: Chọn Sửa, cập nhật và lưu thay đổi
+ui -> client: Gọi updateManagedDoctorSchedule()
+activate client
+client -> kong: Gọi PATCH /api/doctors/:id/schedules/:scheduleId
+activate kong
+kong -> api: Chuyển request
+activate api
+api -> svc: Gọi updateSchedule(id, scheduleId, dto, actor, version, requestId)
+activate svc
+svc -> db: Cập nhật doctorSchedule
+activate db
+db --> svc: Trả dữ liệu
+deactivate db
+svc --> api: Trả ca được cập nhật
+deactivate svc
+api --> kong: Trả phản hồi
+deactivate api
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> ui: Trả ca làm
+deactivate client
+else Hủy ca định kỳ
+u -> ui: Chọn Hủy
+ui -> u: Hiển thị hộp thoại và ô lý do
+u -> ui: Nhập lý do và xác nhận hủy
+ui -> client: Gọi cancelManagedDoctorSchedule()
+activate client
+client -> kong: Gọi POST /api/doctors/:id/schedules/:scheduleId/cancel
+activate kong
+kong -> api: Chuyển request
+activate api
+api -> svc: Gọi cancelSchedule(id, scheduleId, actor, version, dto, requestId)
+activate svc
+svc -> db: Hủy doctorSchedule theo phiên bản
+activate db
+db --> svc: Trả dữ liệu
+deactivate db
+svc --> api: Trả kết quả hủy
+deactivate svc
+api --> kong: Trả phản hồi
+deactivate api
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> ui: Trả kết quả hủy
+deactivate client
+else Thêm ca bổ sung hoặc khoảng nghỉ
+u -> ui: Chọn loại, nhập thời gian và lưu thay đổi ca
+ui -> client: Gọi createDoctorAvailabilityOverride()
+activate client
+client -> kong: Gọi POST /api/doctors/:id/availability-overrides
+activate kong
+kong -> api: Chuyển request
+activate api
+api -> svc: Gọi createAvailability(id, dto, actor, key, requestId)
+activate svc
+svc -> db: Tạo doctorAvailability
+activate db
+db --> svc: Trả dữ liệu
+deactivate db
+svc --> api: Trả khoảng điều chỉnh
+deactivate svc
+api --> kong: Trả phản hồi
+deactivate api
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> ui: Trả khoảng điều chỉnh
+deactivate client
+else Hủy ca bổ sung hoặc khoảng nghỉ
+u -> ui: Chọn Hủy, nhập lý do và xác nhận
+ui -> client: Gọi cancelDoctorAvailabilityOverride()
+activate client
+client -> kong: Gọi POST /api/doctors/:id/availability-overrides/:overrideId/cancel
+activate kong
+kong -> api: Chuyển request
+activate api
+api -> svc: Gọi cancelAvailability(id, overrideId, actor, version, dto, requestId)
+activate svc
+svc -> db: Hủy doctorAvailability theo phiên bản
+activate db
+db --> svc: Trả dữ liệu
+deactivate db
+svc --> api: Trả kết quả hủy
+deactivate svc
+api --> kong: Trả phản hồi
+deactivate api
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> ui: Trả kết quả hủy
+deactivate client
+end
+ui -> workspace: Gọi refresh()
+activate workspace
+workspace -> client: Gọi getManagedDoctorAvailability()
+activate client
+client -> kong: Gọi GET /api/doctors/:id/availability
+activate kong
+kong -> api: Chuyển request
+activate api
+api -> svc: Gọi listAvailability(id, query, actor)
+activate svc
+svc -> db: Đọc lại giờ làm việc
+activate db
+db --> svc: Trả dữ liệu
+deactivate db
+svc --> api: Trả giờ khả dụng
+deactivate svc
+api --> kong: Trả phản hồi
+deactivate api
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> workspace: Trả dữ liệu lịch
+deactivate client
+workspace --> ui: Hoàn tất tải lại
+deactivate workspace
+ui -> u: Hiển thị thông báo theo thao tác
+deactivate ui
+deactivate u
+
+@enduml

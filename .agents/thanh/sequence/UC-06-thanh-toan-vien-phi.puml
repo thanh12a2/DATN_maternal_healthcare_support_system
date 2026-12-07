@@ -1,0 +1,608 @@
+@startuml
+' Đối chiếu workspace mvp / 7de6ba1; mã đang có thay đổi chưa commit.
+' frontend/src/modules/receptionist/components/PatientCard.tsx:286
+' frontend/src/services/receptionDesk.ts:914,983,1200
+' frontend/src/modules/receptionist/components/WorkTransferActions.tsx
+title UC-06 - Lễ tân xử lý thanh toán viện phí
+hide footbox
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontColor #202427
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #202427
+  LifeLineBackgroundColor #7ACFF4
+  ParticipantPadding 18
+}
+autonumber 1 1 "0:"
+actor "RECEPTIONIST" as u
+actor "Payer" as payer
+boundary "PatientCard" as ui
+boundary "WorkTransferActions" as transfer
+boundary "VnpayReturnPage" as ret
+boundary "ReceptionistWorkspacePage" as page
+control "receptionDesk.ts / operations.ts" as client
+participant "Kong" as kong
+control "AdmissionController" as rc
+control "AdmissionService" as rs
+control "AdmissionGrpcGateway" as grpc
+control "BillingController" as bc
+control "BillingDomainService" as bs
+control "VnpayIpnService" as ipn
+entity "BillingPrismaService" as bdb
+participant "VNPAY" as vnp
+u -> page: Nhập thông tin và chọn Tìm kiếm
+activate page
+activate u
+page -> client: Gọi searchDesk(request, catalog, query)
+activate client
+client -> kong: Gọi GET /api/appointment/appointments
+activate kong
+kong --> client: Trả các lịch phù hợp
+deactivate kong
+client -> kong: [Tìm theo thông tin người bệnh] Gọi POST /api/patients/search
+activate kong
+kong --> client: Trả danh sách người bệnh\n[Kết thúc nhánh Tìm theo thông tin người bệnh]
+deactivate kong
+client -> kong: Gọi GET /api/appointment/appointments theo người bệnh
+activate kong
+kong --> client: Trả lịch và thông tin liên quan
+deactivate kong
+client --> page: Trả kết quả tìm kiếm
+deactivate client
+page -> u: Hiển thị người bệnh, lịch hẹn và viện phí
+u -> ui: Chọn Thu tiền & Check-in ngay
+activate ui
+ui -> u: Hiển thị cửa sổ thanh toán và phương thức
+u -> ui: [Tiền mặt] Chọn Tiền mặt và xác nhận
+ui -> client: Gọi payAndCheckInAppointment()
+activate client
+' Xử lý nội bộ tại client: Gọi checkInAppointment() lần đầu
+client -> kong: Gọi POST /api/reception/cases
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi openCase(input, auth)
+activate rs
+rs --> rc: Trả hồ sơ tiếp đón
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển hồ sơ
+deactivate kong
+client -> kong: [Hồ sơ ở trạng thái OPEN] Gọi POST /api/reception/cases/:id/identity-verifications
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi verify(caseId, input, auth)
+activate rs
+rs --> rc: Trả kết quả xác minh
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển kết quả\n[Kết thúc nhánh Hồ sơ ở trạng thái OPEN]
+deactivate kong
+client -> kong: Gọi POST /api/reception/cases/:id/admit lần đầu
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi admit(caseId, auth)
+activate rs
+rs -> grpc: Gọi getAppointment()
+activate grpc
+grpc --> rs: Trả lịch hẹn
+deactivate grpc
+rs -> grpc: [Lịch chưa check-in] Gọi validateAppointment()
+activate grpc
+grpc --> rs: Trả kết quả kiểm tra
+deactivate grpc
+rs -> grpc: Gọi createInvoice()
+activate grpc
+grpc --> rs: Trả hóa đơn\n[Kết thúc nhánh Lịch chưa check-in]
+deactivate grpc
+rs -> grpc: Gọi paymentCondition()
+activate grpc
+grpc --> rs: Trả điều kiện thanh toán
+deactivate grpc
+rs -> grpc: [Đủ điều kiện tiếp nhận / Lịch chưa check-in] Gọi openEncounter()
+activate grpc
+grpc --> rs: Trả ca khám
+deactivate grpc
+rs -> grpc: Gọi checkIn()
+activate grpc
+grpc --> rs: Trả lịch đã check-in\n[Kết thúc nhánh Lịch chưa check-in]
+deactivate grpc
+rs -> grpc: Gọi createQueue()
+activate grpc
+grpc --> rs: Trả lượt chờ\n[Kết thúc nhánh Đủ điều kiện tiếp nhận]
+deactivate grpc
+rs --> rc: Trả hồ sơ tiếp nhận
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client -> kong: [Hồ sơ đang chờ thanh toán] Gọi GET /api/billing/invoices
+activate kong
+kong --> client: Trả danh sách hóa đơn
+deactivate kong
+client -> kong: Gọi POST /api/billing/invoices/:id/payments · CASH
+activate kong
+kong -> bc: Chuyển request
+activate bc
+bc -> bs: Gọi recordPayment(id, dto, auth, key)
+activate bs
+bs -> bdb: Ghi payment và cập nhật invoice
+activate bdb
+bdb --> bs: Trả dữ liệu
+deactivate bdb
+bs --> bc: Trả kết quả thanh toán
+deactivate bs
+bc --> kong: Trả phản hồi
+deactivate bc
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+' Xử lý nội bộ tại client: Gọi checkInAppointment() lần hai
+client -> kong: Gọi POST /api/reception/cases
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi openCase(input, auth)
+activate rs
+rs --> rc: Trả hồ sơ tiếp đón
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển hồ sơ
+deactivate kong
+client -> kong: [Hồ sơ ở trạng thái OPEN] Gọi POST /api/reception/cases/:id/identity-verifications
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi verify(caseId, input, auth)
+activate rs
+rs --> rc: Trả kết quả xác minh
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển kết quả\n[Kết thúc nhánh Hồ sơ ở trạng thái OPEN]
+deactivate kong
+client -> kong: Gọi POST /api/reception/cases/:id/admit sau thanh toán
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi admit(caseId, auth)
+activate rs
+rs -> grpc: Gọi getAppointment()
+activate grpc
+grpc --> rs: Trả lịch hẹn
+deactivate grpc
+rs -> grpc: [Lịch chưa check-in] Gọi validateAppointment()
+activate grpc
+grpc --> rs: Trả kết quả kiểm tra
+deactivate grpc
+rs -> grpc: Gọi createInvoice()
+activate grpc
+grpc --> rs: Trả hóa đơn\n[Kết thúc nhánh Lịch chưa check-in]
+deactivate grpc
+rs -> grpc: Gọi paymentCondition()
+activate grpc
+grpc --> rs: Trả điều kiện thanh toán
+deactivate grpc
+rs -> grpc: [Đủ điều kiện tiếp nhận / Lịch chưa check-in] Gọi openEncounter()
+activate grpc
+grpc --> rs: Trả ca khám
+deactivate grpc
+rs -> grpc: Gọi checkIn()
+activate grpc
+grpc --> rs: Trả lịch đã check-in\n[Kết thúc nhánh Lịch chưa check-in]
+deactivate grpc
+rs -> grpc: Gọi createQueue()
+activate grpc
+grpc --> rs: Trả lượt chờ\n[Kết thúc nhánh Đủ điều kiện tiếp nhận]
+deactivate grpc
+rs --> rc: Trả hồ sơ tiếp nhận
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển phản hồi\n[Kết thúc nhánh Hồ sơ đang chờ thanh toán]
+deactivate kong
+
+client --> ui: Trả kết quả xử lý
+deactivate client
+ui -> u: Hiển thị thông báo và tải lại lịch\n[Kết thúc nhánh Tiền mặt]
+u -> ui: [Chuyển khoản thủ công] Chọn Quét mã VietQR tại quầy
+ui -> u: Hiển thị ô nhập mã giao dịch
+payer -> u: Cung cấp mã giao dịch
+activate payer
+deactivate payer
+u -> ui: Nhập mã và chọn Ghi nhận chờ xác minh
+ui -> client: Gọi recordPendingTransfer()
+activate client
+' Xử lý nội bộ tại client: Gọi checkInAppointment() và tải hóa đơn
+client -> kong: [Chưa có hóa đơn ban đầu] Gọi POST /api/reception/cases
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi openCase(input, auth)
+activate rs
+rs --> rc: Trả hồ sơ tiếp đón
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển hồ sơ
+deactivate kong
+client -> kong: [Hồ sơ ở trạng thái OPEN] Gọi POST /api/reception/cases/:id/identity-verifications
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi verify(caseId, input, auth)
+activate rs
+rs --> rc: Trả kết quả xác minh
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển kết quả\n[Kết thúc nhánh Hồ sơ ở trạng thái OPEN]
+deactivate kong
+client -> kong: Gọi POST /api/reception/cases/:id/admit để chuẩn bị hóa đơn
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi admit(caseId, auth)
+activate rs
+rs -> grpc: Gọi getAppointment()
+activate grpc
+grpc --> rs: Trả lịch hẹn
+deactivate grpc
+rs -> grpc: [Lịch chưa check-in] Gọi validateAppointment()
+activate grpc
+grpc --> rs: Trả kết quả kiểm tra
+deactivate grpc
+rs -> grpc: Gọi createInvoice()
+activate grpc
+grpc --> rs: Trả hóa đơn\n[Kết thúc nhánh Lịch chưa check-in]
+deactivate grpc
+rs -> grpc: Gọi paymentCondition()
+activate grpc
+grpc --> rs: Trả điều kiện thanh toán
+deactivate grpc
+rs -> grpc: [Đủ điều kiện tiếp nhận / Lịch chưa check-in] Gọi openEncounter()
+activate grpc
+grpc --> rs: Trả ca khám
+deactivate grpc
+rs -> grpc: Gọi checkIn()
+activate grpc
+grpc --> rs: Trả lịch đã check-in\n[Kết thúc nhánh Lịch chưa check-in]
+deactivate grpc
+rs -> grpc: Gọi createQueue()
+activate grpc
+grpc --> rs: Trả lượt chờ\n[Kết thúc nhánh Đủ điều kiện tiếp nhận]
+deactivate grpc
+rs --> rc: Trả hồ sơ tiếp nhận
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client -> kong: Gọi GET /api/billing/invoices theo appointmentId
+activate kong
+kong --> client: Trả danh sách hóa đơn\n[Kết thúc nhánh Chưa có hóa đơn ban đầu]
+deactivate kong
+client -> kong: Gọi POST /api/billing/invoices/:id/payments · MANUAL_BANK_TRANSFER
+activate kong
+kong -> bc: Chuyển request
+activate bc
+bc -> bs: Gọi recordPayment(id, dto, auth, key)
+activate bs
+bs -> bdb: Tạo payment RECORDED, invoice chờ xác minh
+activate bdb
+bdb --> bs: Trả dữ liệu
+deactivate bdb
+bs --> bc: Trả kết quả ghi nhận
+deactivate bs
+bc --> kong: Trả phản hồi
+deactivate bc
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> ui: Hoàn tất ghi nhận
+deactivate client
+ui -> u: Thông báo giao dịch chờ xác minh
+u -> transfer: Mở công việc và chọn Xác nhận chuyển khoản
+activate transfer
+transfer -> u: Hiển thị câu hỏi xác nhận
+u -> transfer: Xác nhận đã kiểm tra
+' Xử lý nội bộ tại transfer: Gọi load() để kiểm tra lại hồ sơ và hóa đơn
+transfer -> kong: Gọi GET /api/reception/cases/:id
+activate kong
+kong --> transfer: Trả hồ sơ
+deactivate kong
+transfer -> kong: Gọi GET /api/billing/invoices/:id
+activate kong
+kong --> transfer: Trả hóa đơn
+deactivate kong
+transfer -> kong: Gọi POST /api/billing/payments/:id/verify
+activate kong
+kong -> bc: Chuyển request
+activate bc
+bc -> bs: Gọi decideTransfer(id, true, dto, auth, key)
+activate bs
+bs -> bdb: Cập nhật payment VERIFIED và invoice PAID
+activate bdb
+bdb --> bs: Trả dữ liệu
+deactivate bdb
+bs --> bc: Trả kết quả xác minh
+deactivate bs
+bc --> kong: Trả phản hồi
+deactivate bc
+kong --> transfer: Chuyển phản hồi
+deactivate kong
+
+transfer -> kong: Gọi POST /api/reception/cases/:id/admit sau xác minh
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi admit(caseId, auth)
+activate rs
+rs -> grpc: Gọi getAppointment()
+activate grpc
+grpc --> rs: Trả lịch hẹn
+deactivate grpc
+rs -> grpc: [Lịch chưa check-in] Gọi validateAppointment()
+activate grpc
+grpc --> rs: Trả kết quả kiểm tra
+deactivate grpc
+rs -> grpc: Gọi createInvoice()
+activate grpc
+grpc --> rs: Trả hóa đơn\n[Kết thúc nhánh Lịch chưa check-in]
+deactivate grpc
+rs -> grpc: Gọi paymentCondition()
+activate grpc
+grpc --> rs: Trả điều kiện thanh toán
+deactivate grpc
+rs -> grpc: [Đủ điều kiện tiếp nhận / Lịch chưa check-in] Gọi openEncounter()
+activate grpc
+grpc --> rs: Trả ca khám
+deactivate grpc
+rs -> grpc: Gọi checkIn()
+activate grpc
+grpc --> rs: Trả lịch đã check-in\n[Kết thúc nhánh Lịch chưa check-in]
+deactivate grpc
+rs -> grpc: Gọi createQueue()
+activate grpc
+grpc --> rs: Trả lượt chờ\n[Kết thúc nhánh Đủ điều kiện tiếp nhận]
+deactivate grpc
+rs --> rc: Trả hồ sơ tiếp nhận
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> transfer: Chuyển phản hồi
+deactivate kong
+
+transfer -> u: Cập nhật hồ sơ và thông báo nếu cần\n[Kết thúc nhánh Chuyển khoản thủ công]
+deactivate transfer
+u -> ui: [VNPAY] Chọn VNPAY và tiếp tục thanh toán
+ui -> client: Gọi createAppointmentVnpayAttempt()
+activate client
+' Xử lý nội bộ tại client: Gọi checkInAppointment() để tạo hóa đơn
+client -> kong: [Chưa có hóa đơn ban đầu] Gọi POST /api/reception/cases
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi openCase(input, auth)
+activate rs
+rs --> rc: Trả hồ sơ tiếp đón
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển hồ sơ
+deactivate kong
+client -> kong: [Hồ sơ ở trạng thái OPEN] Gọi POST /api/reception/cases/:id/identity-verifications
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi verify(caseId, input, auth)
+activate rs
+rs --> rc: Trả kết quả xác minh
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển kết quả\n[Kết thúc nhánh Hồ sơ ở trạng thái OPEN]
+deactivate kong
+client -> kong: Gọi POST /api/reception/cases/:id/admit để chuẩn bị hóa đơn
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi admit(caseId, auth)
+activate rs
+rs -> grpc: Gọi getAppointment()
+activate grpc
+grpc --> rs: Trả lịch hẹn
+deactivate grpc
+rs -> grpc: [Lịch chưa check-in] Gọi validateAppointment()
+activate grpc
+grpc --> rs: Trả kết quả kiểm tra
+deactivate grpc
+rs -> grpc: Gọi createInvoice()
+activate grpc
+grpc --> rs: Trả hóa đơn\n[Kết thúc nhánh Lịch chưa check-in]
+deactivate grpc
+rs -> grpc: Gọi paymentCondition()
+activate grpc
+grpc --> rs: Trả điều kiện thanh toán
+deactivate grpc
+rs -> grpc: [Đủ điều kiện tiếp nhận / Lịch chưa check-in] Gọi openEncounter()
+activate grpc
+grpc --> rs: Trả ca khám
+deactivate grpc
+rs -> grpc: Gọi checkIn()
+activate grpc
+grpc --> rs: Trả lịch đã check-in\n[Kết thúc nhánh Lịch chưa check-in]
+deactivate grpc
+rs -> grpc: Gọi createQueue()
+activate grpc
+grpc --> rs: Trả lượt chờ\n[Kết thúc nhánh Đủ điều kiện tiếp nhận]
+deactivate grpc
+rs --> rc: Trả hồ sơ tiếp nhận
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client -> kong: Gọi GET /api/billing/invoices theo appointmentId
+activate kong
+kong --> client: Trả danh sách hóa đơn\n[Kết thúc nhánh Chưa có hóa đơn ban đầu]
+deactivate kong
+client -> kong: Gọi POST /api/billing/invoices/:id/vnpay-attempts
+activate kong
+kong -> bc: Chuyển request
+activate bc
+bc -> bs: Gọi createVnpayAttempt(id, dto, auth, key, ip)
+activate bs
+bs -> bdb: Tạo paymentAttempt và đường dẫn
+activate bdb
+bdb --> bs: Trả dữ liệu
+deactivate bdb
+bs --> bc: Trả paymentUrl và txnRef
+deactivate bs
+bc --> kong: Trả phản hồi
+deactivate bc
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> ui: Trả paymentUrl
+deactivate client
+ui -> vnp: Chuyển trình duyệt tới paymentUrl
+activate vnp
+payer -> vnp: Thực hiện giao dịch
+activate payer
+deactivate payer
+vnp -> kong: [VNPAY gửi IPN; thời điểm có thể khác lúc trình duyệt quay về] Gọi GET /api/payment-callbacks/vnpay/ipn
+activate kong
+kong -> bc: Chuyển callback
+activate bc
+bc -> ipn: Gọi handle(query)
+activate ipn
+ipn -> bdb: Kiểm tra và ghi nhận kết quả hợp lệ
+activate bdb
+bdb --> ipn: Trả kết quả giao dịch
+deactivate bdb
+ipn --> bc: Trả RspCode và Message
+deactivate ipn
+bc --> kong: Trả kết quả callback
+deactivate bc
+kong --> vnp: Chuyển kết quả\n[Kết thúc nhánh VNPAY gửi IPN; thời điểm có thể khác lúc trình duyệt quay về]
+deactivate kong
+vnp -> ret: Đưa trình duyệt về trang kết quả
+deactivate vnp
+activate ret
+ret -> kong: Gọi GET /api/payment-callbacks/vnpay/return
+activate kong
+kong -> bc: Chuyển kết quả từ trình duyệt
+activate bc
+bc -> ipn: Gọi handle(query)
+activate ipn
+ipn -> bdb: Kiểm tra và cập nhật giao dịch nếu hợp lệ
+activate bdb
+bdb --> ipn: Trả kết quả
+deactivate bdb
+ipn --> bc: Trả RspCode và Message
+deactivate ipn
+bc --> kong: Trả kết quả
+deactivate bc
+kong --> ret: Chuyển phản hồi
+deactivate kong
+ret -> page: Gọi navigate(target) về bàn tiếp đón
+deactivate ret
+page -> u: Hiển thị bàn tiếp đón
+page -> client: [Có thông tin thanh toán VNPAY khi trở về] Gọi refreshAppointment() để kiểm tra hóa đơn
+activate client
+client -> kong: Gọi GET /api/appointment/appointments
+activate kong
+kong --> client: Trả dữ liệu lịch và hóa đơn
+deactivate kong
+client --> page: Trả lịch được cập nhật
+deactivate client
+page -> client: [Hóa đơn đã thanh toán và cần hoàn tất check-in] Gọi checkInAppointment()
+activate client
+client -> kong: Gọi POST /api/reception/cases
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi openCase(input, auth)
+activate rs
+rs --> rc: Trả hồ sơ tiếp đón
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển hồ sơ
+deactivate kong
+client -> kong: [Hồ sơ ở trạng thái OPEN] Gọi POST /api/reception/cases/:id/identity-verifications
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi verify(caseId, input, auth)
+activate rs
+rs --> rc: Trả kết quả xác minh
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển kết quả\n[Kết thúc nhánh Hồ sơ ở trạng thái OPEN]
+deactivate kong
+client -> kong: Gọi POST /api/reception/cases/:id/admit sau thanh toán VNPAY
+activate kong
+kong -> rc: Chuyển request
+activate rc
+rc -> rs: Gọi admit(caseId, auth)
+activate rs
+rs -> grpc: Gọi getAppointment()
+activate grpc
+grpc --> rs: Trả lịch hẹn
+deactivate grpc
+rs -> grpc: [Lịch chưa check-in] Gọi validateAppointment()
+activate grpc
+grpc --> rs: Trả kết quả kiểm tra
+deactivate grpc
+rs -> grpc: Gọi createInvoice()
+activate grpc
+grpc --> rs: Trả hóa đơn\n[Kết thúc nhánh Lịch chưa check-in]
+deactivate grpc
+rs -> grpc: Gọi paymentCondition()
+activate grpc
+grpc --> rs: Trả điều kiện thanh toán
+deactivate grpc
+rs -> grpc: [Đủ điều kiện tiếp nhận / Lịch chưa check-in] Gọi openEncounter()
+activate grpc
+grpc --> rs: Trả ca khám
+deactivate grpc
+rs -> grpc: Gọi checkIn()
+activate grpc
+grpc --> rs: Trả lịch đã check-in\n[Kết thúc nhánh Lịch chưa check-in]
+deactivate grpc
+rs -> grpc: Gọi createQueue()
+activate grpc
+grpc --> rs: Trả lượt chờ\n[Kết thúc nhánh Đủ điều kiện tiếp nhận]
+deactivate grpc
+rs --> rc: Trả hồ sơ tiếp nhận
+deactivate rs
+rc --> kong: Trả phản hồi
+deactivate rc
+kong --> client: Chuyển phản hồi
+deactivate kong
+
+client --> page: Trả kết quả check-in\n[Kết thúc nhánh Hóa đơn đã thanh toán và cần hoàn tất check-in]
+deactivate client
+page -> u: Hiển thị kết quả hoặc trạng thái chờ xác nhận\n[Kết thúc nhánh Có thông tin thanh toán VNPAY khi trở về / VNPAY]
+deactivate ui
+deactivate page
+deactivate u
+@enduml

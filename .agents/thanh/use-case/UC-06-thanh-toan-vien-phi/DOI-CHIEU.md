@@ -1,0 +1,15 @@
+# Đối chiếu UC-06 – Xử lý thanh toán viện phí
+
+Nhánh `mvp`, commit `2144b7a`. Bảng gộp bốn bảng thanh toán trước đó gồm thu tiền mặt, ghi nhận chuyển khoản, xác minh hoặc từ chối chuyển khoản và VNPAY.
+
+- [Cửa sổ thu tiền và check-in](../../../../../../frontend/src/modules/receptionist/components/PatientCard.tsx#L285) · [nút, phương thức thanh toán và dữ liệu](../../../../../../frontend/src/modules/receptionist/components/PatientCard.tsx#L1864) · [hóa đơn và thao tác thu tiền](../../../../../../frontend/src/modules/receptionist/components/InvoiceSection.tsx#L25).
+- [Ghi nhận chuyển khoản thủ công](../../../../../../frontend/src/services/receptionDesk.ts#L982) yêu cầu mã giao dịch sau khi bỏ khoảng trắng có ít nhất ba ký tự. [Xác minh hoặc từ chối chuyển khoản](../../../../../../frontend/src/modules/receptionist/components/WorkTransferActions.tsx#L30) kiểm tra người giữ case, trạng thái giao dịch và hóa đơn; sau khi xác minh, frontend thử tiếp nhận lại.
+- [Xử lý thanh toán](../../../../../../services/apps/billing-service/src/billing/billing.service.ts#L172) · [quyết định chuyển khoản](../../../../../../services/apps/billing-service/src/billing/billing.service.ts#L390) · [controller và kiểm tra quyền](../../../../../../services/apps/billing-service/src/billing/billing.controller.ts#L119). Việc từ chối đưa hóa đơn về `OUTSTANDING`, không khẳng định có thể ghi ngay giao dịch mới trên hóa đơn đó.
+- [Tạo giao dịch VNPAY](../../../../../../frontend/src/services/receptionDesk.ts#L1020) · [trang kết quả quay về](../../../../../../frontend/src/modules/receptionist/pages/VnpayReturnPage.tsx#L13) · [đối chiếu callback](../../../../../../services/apps/billing-service/src/billing/vnpay-ipn.service.ts#L25) · [kiểm tra lại sau khi quay về](../../../../../../frontend/src/modules/receptionist/pages/ReceptionistWorkspacePage.tsx#L548). Phản hồi trình duyệt và việc hóa đơn được ghi nhận là hai thời điểm cần đối chiếu.
+- [Tiếp nhận và check-in](../../../../../../frontend/src/services/receptionDesk.ts#L914). Hàm `payAndCheckInAppointment` trả `success: true` sau lần check-in thứ hai mà không kiểm tra lại `awaitingPayment`. Khi kiểm thử phải kiểm tra trạng thái thực của hóa đơn, case và lượt chờ, không chỉ dựa vào thông báo thành công.
+- Biểu mẫu thu phí phát sinh có lựa chọn chuyển khoản nhưng `handleConfirmSuppPayment` hiện gọi `collectCash` bất kể lựa chọn. Bảng chỉ mô tả việc thu tiền phát sinh và không khẳng định nhánh này thực sự ghi nhận chuyển khoản.
+- Bằng chứng trước khi gộp được giữ theo từng phương thức tại [tiền mặt](bang-chung/thu-tien-mat.md), [VNPAY](bang-chung/thanh-toan-vnpay.md), [ghi nhận chuyển khoản](bang-chung/ghi-nhan-chuyen-khoan.md) và [xác minh chuyển khoản](bang-chung/xac-minh-chuyen-khoan.md). Mã trong các tệp bằng chứng thuộc phiên bản cũ.
+
+## Kiểm thử
+
+Chưa kiểm thử đầu cuối các phương thức qua trình duyệt với dữ liệu giả lập và image được xác nhận đúng commit. Các kết quả Vitest, Jest giả lập và quan sát trình duyệt trước đó được ghi trong [báo cáo kiểm thử](../BAO-CAO-KIEM-THU.md).
