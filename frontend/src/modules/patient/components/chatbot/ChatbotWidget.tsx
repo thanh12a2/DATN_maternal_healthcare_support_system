@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Children, isValidElement, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ChatbotMessage, ChatSessionHandle } from '../../../../services/chatbot';
@@ -22,8 +22,9 @@ function responseStateLabel(type?: ChatbotMessage['responseType'], safetyLevel?:
   switch (type) {
     case 'safety_alert': return safetyLevel === 'emergency' ? 'Cảnh báo khẩn cấp' : 'Cảnh báo an toàn';
     case 'clarification': return 'Cần bạn làm rõ';
-    case 'retrieval_empty': return 'Chưa tìm thấy tài liệu phù hợp';
-    case 'below_threshold': return 'Tài liệu chưa đủ căn cứ';
+    case 'retrieval_empty':
+    case 'below_threshold': return 'Chưa đủ cơ sở để trả lời';
+    case 'provider_incomplete':
     case 'incomplete_evidence': return 'Câu trả lời chưa hoàn tất';
     case 'missing_context': return 'Không có ngữ cảnh để trả lời';
     case 'generator_refusal': return 'Trợ lý chưa thể trả lời';
@@ -42,17 +43,36 @@ function safeMarkdownUrl(value: string): string {
   }
 }
 
-function removeCitationMarkers(text: string, citations: ChatbotMessage['citations'] = []): string {
-  const markers = [...new Set(
-    (citations ?? [])
-      .map((citation) => citation.marker)
-      .filter((marker) => /^\[\d+\]$/.test(marker)),
-  )];
-  const answer = markers.reduce((value, marker) => value.split(marker).join(''), text);
-  return answer
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+function elementChildren(node: ReactNode): ReactNode[] {
+  return isValidElement<{ children?: ReactNode }>(node) ? Children.toArray(node.props.children) : [];
+}
+
+function ComparisonTable({ children }: { children?: ReactNode }) {
+  const sections = Children.toArray(children);
+  const [head, ...body] = sections;
+  const headers = elementChildren(elementChildren(head)[0]).map(cell => elementChildren(cell));
+  const rows = body.flatMap(section => elementChildren(section));
+  if (!headers.length || !rows.length) return <table>{children}</table>;
+
+  return (
+    <>
+      <div className="chatbot-markdown-table-wrap">
+        <table>{children}</table>
+      </div>
+      <div className="chatbot-comparison-cards" role="region" aria-label="Bảng so sánh">
+        {rows.map((row, rowIndex) => (
+          <dl key={rowIndex}>
+            {elementChildren(row).map((cell, colIndex) => (
+              <div key={colIndex}>
+                <dt>{headers[colIndex]}</dt>
+                <dd>{elementChildren(cell)}</dd>
+              </div>
+            ))}
+          </dl>
+        ))}
+      </div>
+    </>
+  );
 }
 
 const markdownComponents: Components = {
@@ -60,17 +80,13 @@ const markdownComponents: Components = {
     ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
     : <>{children}</>,
   img: () => null,
-  table: ({ children }) => (
-    <div className="chatbot-markdown-table-wrap" role="region" aria-label="Bảng trong câu trả lời" tabIndex={0}>
-      <table>{children}</table>
-    </div>
-  ),
+  table: ({ children }) => <ComparisonTable>{children}</ComparisonTable>,
 };
 
 const GREETING: ChatbotMessage = {
   id: 'greeting',
   role: 'assistant',
-  text: 'Xin chào! Tôi là trợ lý ảo chăm sóc sức khỏe thai kỳ. Bạn có thể hỏi tôi về dinh dưỡng, lịch khám, các triệu chứng thai kỳ hoặc bất kỳ điều gì liên quan đến sức khỏe của bạn.',
+  text: 'Chào bạn! Mình có thể giúp bạn tìm hiểu về thai kỳ, chăm sóc sau sinh và trẻ sơ sinh. Bạn muốn hỏi điều gì?',
   timestamp: new Date(),
 };
 
@@ -182,11 +198,12 @@ export function ChatbotWidget({ open, onClose, userId = null, accessToken = null
         responseType: response.response_type,
         safetyLevel: response.safety_level,
         requestId: response.request_id,
-        citations: response.citations,
-        sources: response.sources,
         timestamp: new Date(),
       };
-      setMessages((prev) => [...prev, botMsg]);
+      setMessages((prev) => [
+        ...(retry && prev.at(-1)?.responseType === 'provider_incomplete' ? prev.slice(0, -1) : prev),
+        botMsg,
+      ]);
     } catch (err: unknown) {
       if (requestEpoch !== conversationEpochRef.current || controller.signal.aborted) return;
       const msg = err instanceof ChatbotRequestError && err.requestId
@@ -316,6 +333,7 @@ export function ChatbotWidget({ open, onClose, userId = null, accessToken = null
         role="log"
         aria-live="polite"
         aria-label="Tin nhắn"
+        tabIndex={0}
       >
         {messages.map((msg) => (
           <div key={msg.id} className={`chatbot-msg chatbot-msg--${msg.role}`}>
@@ -335,15 +353,6 @@ export function ChatbotWidget({ open, onClose, userId = null, accessToken = null
             <div
               className={`chatbot-msg-bubble ${msg.insufficient ? 'chatbot-msg-bubble--warn' : ''}`}
             >
-              {msg.insufficient && (
-                <span className="chatbot-msg-warn-icon" role="note">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
-                    <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
-                  </svg>
-                  Tài liệu có thể chưa đủ căn cứ cho nội dung này.
-                </span>
-              )}
               {responseStateLabel(msg.responseType, msg.safetyLevel) && (
                 <span
                   className="chatbot-msg-state"
@@ -361,9 +370,12 @@ export function ChatbotWidget({ open, onClose, userId = null, accessToken = null
                   urlTransform={safeMarkdownUrl}
                   components={markdownComponents}
                 >
-                  {removeCitationMarkers(msg.text, msg.citations)}
+                  {msg.text}
                 </ReactMarkdown>
               </div>
+              {msg.responseType === 'provider_incomplete' && msg === messages.at(-1) && !loading && (
+                <button type="button" className="chatbot-error-retry" onClick={handleRetry}>Thử lại</button>
+              )}
               <time className="chatbot-msg-time">
                 {msg.timestamp.toLocaleTimeString('vi-VN', {
                   hour: '2-digit',

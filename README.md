@@ -80,6 +80,16 @@ Không gọi `scripts/setup-local.ps1` trực tiếp trong workflow mới. File 
 
 ## 3. Chạy các lần sau
 
+Trên máy đã cấu hình, frontend dùng mã ở nhánh `mvp` trong repository này. Script RAG dùng mã ở `D:\rag-phu-san-chatbot` trên nhánh `main` theo đường dẫn mặc định, khởi động lại API cổng `8000` và dùng collection Qdrant đang có.
+
+```powershell
+Set-Location D:\DATN_maternal_healthcare_support_system
+.\scripts\start-rag-assistant.ps1 -Restart
+docker compose up -d
+```
+
+Khi mã frontend thay đổi, dùng `docker compose up -d --build --no-deps frontend` để cập nhật image. Mở `http://localhost:3000` để thử chatbot.
+
 ### 3.1. Stack Docker đã được tạo trước đó
 
 Nếu các container đã tồn tại và chỉ đang dừng, dùng:

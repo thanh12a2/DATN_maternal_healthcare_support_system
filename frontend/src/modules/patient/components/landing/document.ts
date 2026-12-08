@@ -318,13 +318,15 @@ export function buildLandingDocument(data: LandingData) {
       '<p>Chưa có dữ liệu bác sĩ để hiển thị.</p>';
     doc.querySelector('#row')!.classList.add('landing-empty');
   }
-  const journey = doc.createElement('script');
-  journey.textContent = journeyScript;
-  doc.body.append(journey);
   // Remove the four homepage sections requested: featured services, reasons
   // to choose Tâm An, pregnancy journey, and customer testimonials.
   for (const sectionId of ['dv', 'why', 'ts', 'fb']) {
     doc.getElementById(sectionId)?.remove();
+  }
+  if (doc.getElementById('cyl')) {
+    const journey = doc.createElement('script');
+    journey.textContent = journeyScript;
+    doc.body.append(journey);
   }
   const journeySection = doc.getElementById('hk');
   const specialtiesSection = doc.getElementById('spec');

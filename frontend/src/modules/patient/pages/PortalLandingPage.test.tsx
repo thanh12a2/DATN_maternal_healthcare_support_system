@@ -94,18 +94,21 @@ describe('patient landing integration', () => {
     expect(mocks.api).toHaveBeenCalledTimes(4); // Includes the empty-specialties fallback.
   });
 
-  it('opens the six maternity milestones without the week slider', async () => {
+  it('shows the five visit steps and opens the pregnancy guide from the main navigation', async () => {
     render(<PortalLandingPage />);
     const { doc } = await mountDocument();
-    const journey = doc.querySelector('#ts')!;
-    expect(journey.querySelector('[role="slider"]')).toBeNull();
-    const milestones = journey.querySelectorAll<HTMLButtonElement>('.journey-thumbs button');
-    expect(milestones).toHaveLength(6);
-    fireEvent.click(journey.querySelector('.journey-caption')!);
-    fireEvent.click(milestones[5]);
-    expect(journey.querySelector('.journey-copy h3')).toHaveTextContent('Chuẩn bị chuyển dạ');
-    fireEvent.click(journey.querySelector('.journey-back')!);
-    expect(journey.querySelector('.journey-caption')).toHaveAttribute('aria-expanded', 'false');
+    expect(Array.from(doc.querySelectorAll('#hk .st h3'), item => item.textContent)).toEqual([
+      'Đặt lịch hẹn',
+      'Tiếp đón & đăng ký',
+      'Thăm khám cùng bác sĩ',
+      'Xét nghiệm & chẩn đoán',
+      'Tư vấn & theo dõi',
+    ]);
+    expect(doc.querySelector('#ts')).toBeNull();
+    expect(doc.querySelector('[aria-controls="journey-info"]')).toBeNull();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Thanh điều hướng chính' }))
+      .getByRole('link', { name: 'Cẩm nang thai kỳ' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/cam-nang-thai-ky');
   });
 
   it('mounts account controls and sends guest booking to the existing login flow', async () => {
@@ -154,8 +157,10 @@ describe('patient landing integration', () => {
     fireEvent.click(doc.querySelector('#ag a')!);
     expect(mocks.navigate).toHaveBeenCalledWith('/chuyen-khoa/san-khoa');
     const footer = doc.querySelector<HTMLElement>('footer.ta-footer')!;
-    expect(footer).toHaveTextContent('Dịch vụ & Gói thai sản');
+    expect(footer).toHaveTextContent('Tiện ích Bệnh nhân');
     expect(footer).toHaveTextContent('Hỗ trợ & Khẩn cấp');
+    fireEvent.click(within(footer).getByRole('link', { name: 'Bảng giá dịch vụ niêm yết' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/dich-vu');
     fireEvent.click(within(footer).getByRole('link', { name: 'Cẩm nang kiến thức cho mẹ bầu' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/cam-nang-thai-ky');
     expect(screen.getByRole('button', { name: 'Chatbot' })).toBeInTheDocument();
