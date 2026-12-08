@@ -1,0 +1,125 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontColor #000000
+skinparam shadowing false
+skinparam style strictuml
+skinparam defaultFontName Dialog
+skinparam defaultFontSize 11
+skinparam sequenceGroupFontStyle plain
+skinparam sequenceGroupBodyFontStyle plain
+skinparam boundaryBackgroundColor #7ACFF4
+skinparam controlBackgroundColor #7ACFF4
+skinparam entityBackgroundColor #7ACFF4
+skinparam sequence {
+  ArrowColor #000000
+  ArrowThickness 1.2
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #000000
+  LifeLineBackgroundColor #7ACFF4
+}
+autonumber "<font:Dialog>0"
+<style>
+sequenceDiagram {
+  lifeline { LineThickness 1.0 }
+}
+</style>
+hide footbox
+actor "Receptionist" as actor
+boundary "PatientCard" as ui
+control "Kong API Gateway" as kong
+control "receptionDesk.ts" as desk
+control "operations.ts" as operations
+control "AdmissionController" as admission
+control "AdmissionService" as admissionService
+control "BillingController" as billing
+control "ReceptionWorkAccess" as work
+control "BillingDomainService" as service
+entity "BillingPrismaService" as db
+actor -> ui: Chọn thanh toán viện phí
+ui -->> actor: Hiển thị lựa chọn thanh toán
+actor -> ui: Chọn tiền mặt và xác nhận
+activate ui
+ui -> desk: Gọi payAndCheckInAppointment()
+activate desk
+desk -> desk: Gọi checkInAppointment()
+desk -> operations: Gọi openReceptionCase()
+activate operations
+operations -> kong: Gọi POST /api/reception/cases
+kong -> admission: Chuyển POST /reception/cases
+activate admission
+admission -> admissionService: Gọi openCase()
+activate admissionService
+admissionService -->> admission: Trả case
+deactivate admissionService
+admission -->> kong: Trả case
+kong -->> operations: Chuyển phản hồi
+deactivate admission
+operations -->> desk: Trả case
+deactivate operations
+opt Case đang OPEN
+  desk -> operations: Gọi verifyReceptionIdentity()
+  activate operations
+  operations -> kong: Gọi POST /api/reception/cases/:id/identity-verifications
+  kong -> admission: Chuyển POST /reception/cases/:id/identity-verifications
+  activate admission
+  admission -> admissionService: Gọi verify()
+  activate admissionService
+  admissionService -->> admission: Trả kết quả xác minh
+  deactivate admissionService
+  admission -->> kong: Trả case đã xác minh
+  kong -->> operations: Chuyển phản hồi
+  deactivate admission
+  operations -->> desk: Trả case đã xác minh
+  deactivate operations
+end
+desk -> operations: Gọi admitReceptionCase()
+activate operations
+operations -> kong: Gọi POST /api/reception/cases/:id/admit
+kong -> admission: Chuyển POST /reception/cases/:id/admit
+activate admission
+admission -> admissionService: Gọi admit()
+activate admissionService
+admissionService -->> admission: Trả AWAITING_PAYMENT
+deactivate admissionService
+admission -->> kong: Trả kết quả tiếp nhận
+kong -->> operations: Chuyển phản hồi
+deactivate admission
+operations -->> desk: Trả kết quả tiếp nhận
+deactivate operations
+desk -> operations: Gọi listReceptionInvoices()
+activate operations
+operations -->> desk: Trả hóa đơn
+deactivate operations
+desk -> operations: Gọi recordReceptionCashPayment()
+activate operations
+operations -> kong: Gọi POST /api/billing/invoices/:id/payments
+kong -> billing: Chuyển POST /invoices/:id/payments
+activate billing
+billing -> billing: Gọi invoiceAction()
+billing -> work: Gọi run()
+activate work
+work -> service: Gọi recordPayment()
+activate service
+service -> db: Gọi $transaction() ghi CASH và cập nhật invoice
+activate db
+db -->> service: Trả hóa đơn PAID và payment VERIFIED
+deactivate db
+service -->> work: Trả kết quả thanh toán
+deactivate service
+work -->> billing: Trả kết quả thanh toán
+deactivate work
+billing -->> kong: Trả kết quả thanh toán
+kong -->> operations: Chuyển phản hồi
+deactivate billing
+operations -->> desk: Trả kết quả thanh toán
+deactivate operations
+desk -> desk: Gọi checkInAppointment() lần hai
+desk -->> ui: Trả success và ticketCode
+deactivate desk
+ui -->> actor: Hiển thị thông báo thu tiền và check-in
+deactivate ui
+right footer <img:vp-logo-footer.png>
+@enduml

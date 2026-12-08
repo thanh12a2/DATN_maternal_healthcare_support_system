@@ -1,0 +1,81 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontColor #000000
+skinparam shadowing false
+skinparam style strictuml
+skinparam defaultFontName Dialog
+skinparam defaultFontSize 11
+skinparam sequenceGroupFontStyle plain
+skinparam sequenceGroupBodyFontStyle plain
+skinparam boundaryBackgroundColor #7ACFF4
+skinparam controlBackgroundColor #7ACFF4
+skinparam entityBackgroundColor #7ACFF4
+skinparam sequence {
+  ArrowColor #000000
+  ArrowThickness 1.2
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #000000
+  LifeLineBackgroundColor #7ACFF4
+}
+autonumber "<font:Dialog>0"
+<style>
+sequenceDiagram {
+  lifeline { LineThickness 1.0 }
+}
+</style>
+hide footbox
+actor "Doctor" as actor
+boundary "DoctorWorkspacePage" as ui
+control "Kong API Gateway" as kong
+control "operations.ts" as client
+control "QueueController" as controller
+control "QueueService" as service
+entity "QueuePrismaService" as db
+actor -> ui: Chọn Gọi số tiếp theo
+activate ui
+ui -> ui: Gọi handleCallNext()
+alt Không tìm được công đoạn
+  ui -->> actor: Hiển thị chưa cấu hình hàng đợi
+else Có công đoạn
+  ui -> client: Gọi callReceptionNext(request, stageId)
+  activate client
+  client -> kong: Gọi POST /api/queue/stages/:stageId/call-next
+  kong -> controller: Chuyển POST /stages/:stageId/call-next
+  activate controller
+  controller -> controller: Gọi assertClinicalRole()
+  controller -> service: Gọi callNext(stageId, userId, ...)
+  activate service
+  service -> db: Gọi queueStage.findFirst()
+  activate db
+  db -->> service: Trả công đoạn
+  deactivate db
+  service -> db: Gọi $transaction()
+  activate db
+  db -->> service: Trả lượt CALLED hoặc null
+  deactivate db
+  service -->> controller: Trả lượt được chọn
+  deactivate service
+  opt Có lượt được gọi
+    controller -> service: Gọi notifyTicketChange(ticket.id, event)
+    activate service
+    service -->> controller: Hoàn tất thông báo
+    deactivate service
+  end
+  controller -->> kong: Trả lượt hoặc null
+  kong -->> client: Chuyển phản hồi
+  deactivate controller
+  client -->> ui: Trả lượt hoặc null
+  deactivate client
+  alt Có số phiếu
+    ui -->> actor: Hiển thị số phiếu và phòng khám
+  else Không còn lượt chờ
+    ui -->> actor: Hiển thị hàng đợi không còn người chờ
+  end
+  ui -> ui: Cập nhật reloadTrigger
+end
+deactivate ui
+right footer <img:vp-logo-footer.png>
+@enduml

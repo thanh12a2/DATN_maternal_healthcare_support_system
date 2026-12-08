@@ -1,0 +1,88 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontColor #000000
+skinparam shadowing false
+skinparam style strictuml
+skinparam defaultFontName Dialog
+skinparam defaultFontSize 11
+skinparam sequenceGroupFontStyle plain
+skinparam sequenceGroupBodyFontStyle plain
+skinparam boundaryBackgroundColor #7ACFF4
+skinparam controlBackgroundColor #7ACFF4
+skinparam entityBackgroundColor #7ACFF4
+skinparam sequence {
+  ArrowColor #000000
+  ArrowThickness 1.2
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #000000
+  LifeLineBackgroundColor #7ACFF4
+}
+autonumber "<font:Dialog>0"
+<style>
+sequenceDiagram {
+  lifeline { LineThickness 1.0 }
+}
+</style>
+hide footbox
+actor "Receptionist" as actor
+boundary "PatientCard" as card
+boundary "ReceptionistWorkspacePage" as page
+boundary "ReceptionWorkBell" as bell
+boundary "ReceptionCaseWork" as workui
+control "Kong API Gateway" as kong
+control "operations.ts" as client
+control "AdmissionController" as api
+control "AdmissionService" as service
+control "AdmissionGrpcGateway" as gateway
+entity "PrismaService" as db
+actor -> card: Chọn Ghi nhận đến
+card -> page: Gọi onCheckIn(appointment)
+activate page
+page -> page: Gọi checkIn() và run()
+page -> client: Gọi openReceptionCase()
+activate client
+client -> kong: Gọi POST /api/reception/cases
+kong -> api: Chuyển POST /reception/cases
+activate api
+api -> service: Gọi openCase(input, auth)
+activate service
+service -> db: Gọi receptionCase.findFirst()
+activate db
+db -->> service: Trả hồ sơ hiện có
+deactivate db
+service -> gateway: Gọi validateAppointment()
+activate gateway
+gateway -->> service: Trả kết quả kiểm tra
+deactivate gateway
+service -> gateway: Gọi patientIdentity()
+activate gateway
+gateway -->> service: Trả danh tính người bệnh
+deactivate gateway
+service -> gateway: Gọi getAppointment()
+activate gateway
+gateway -->> service: Trả lịch hẹn
+deactivate gateway
+service -> db: Gọi $transaction() tạo hồ sơ tiếp đón
+activate db
+db -->> service: Trả case
+deactivate db
+service -->> api: Trả case
+deactivate service
+api -->> kong: Trả case
+kong -->> client: Chuyển phản hồi
+deactivate api
+client -->> page: Trả case
+deactivate client
+page -->> actor: Hiển thị đã ghi nhận bệnh nhân đến
+deactivate page
+actor -> bell: Chọn chuông công việc
+bell -> workui: Mở danh sách công việc
+workui -->> actor: Hiển thị case tiếp nhận
+actor -> workui: Chọn Tiếp tục xử lý
+workui -> page: Gọi onOpenCase(item)
+page -->> actor: Hiển thị hồ sơ được chọn
+right footer <img:vp-logo-footer.png>
+@enduml
