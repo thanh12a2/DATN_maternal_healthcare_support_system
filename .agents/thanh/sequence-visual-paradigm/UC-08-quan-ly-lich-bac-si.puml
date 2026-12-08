@@ -1,0 +1,70 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontColor #000000
+skinparam shadowing false
+skinparam style strictuml
+skinparam defaultFontName Dialog
+skinparam defaultFontSize 11
+skinparam sequenceGroupFontStyle plain
+skinparam sequenceGroupBodyFontStyle plain
+skinparam boundaryBackgroundColor #7ACFF4
+skinparam controlBackgroundColor #7ACFF4
+skinparam entityBackgroundColor #7ACFF4
+skinparam sequence {
+  ArrowColor #000000
+  ArrowThickness 1.2
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #000000
+  LifeLineBackgroundColor #7ACFF4
+}
+autonumber "<font:Dialog>0"
+<style>
+sequenceDiagram {
+  lifeline { LineThickness 1.0 }
+}
+</style>
+hide footbox
+actor "Clinic Manager" as actor
+boundary "DoctorScheduling" as ui
+control "Kong API Gateway" as kong
+control "clinicManager.ts" as client
+control "DoctorController" as api
+control "DoctorDomainService" as service
+entity "PrismaService" as db
+actor -> ui: Chọn xếp lịch bác sĩ
+ui -->> actor: Hiển thị biểu mẫu và lịch làm việc
+actor -> ui: Nhập ca, phòng và ngày hiệu lực
+actor -> ui: Chọn tạo lịch
+activate ui
+ui -> ui: Gọi submitSchedule(event)
+ui -> client: Gọi createManagedDoctorSchedule()
+activate client
+client -> kong: Gọi POST /api/doctors/:doctorId/schedules
+kong -> api: Chuyển POST /doctors/:doctorId/schedules
+activate api
+api -> service: Gọi createSchedule()
+activate service
+service -> db: Gọi doctor.findUnique()
+activate db
+db -->> service: Trả bác sĩ
+deactivate db
+service -> service: Gọi validateSchedule()
+service -> db: Gọi $transaction()
+activate db
+service -> service: Gọi lockDoctor() và assertNoScheduleOverlap()
+db -->> service: Trả ca làm việc mới
+deactivate db
+service -->> api: Trả lịch làm việc
+deactivate service
+api -->> kong: Trả lịch làm việc
+kong -->> client: Chuyển phản hồi
+deactivate api
+client -->> ui: Trả ca mới
+deactivate client
+ui -->> actor: Hiển thị đã tạo lịch làm việc
+deactivate ui
+right footer <img:vp-logo-footer.png>
+@enduml

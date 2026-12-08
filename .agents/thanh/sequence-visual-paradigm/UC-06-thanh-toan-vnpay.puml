@@ -1,0 +1,107 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontColor #000000
+skinparam shadowing false
+skinparam style strictuml
+skinparam defaultFontName Dialog
+skinparam defaultFontSize 11
+skinparam sequenceGroupFontStyle plain
+skinparam sequenceGroupBodyFontStyle plain
+skinparam boundaryBackgroundColor #7ACFF4
+skinparam controlBackgroundColor #7ACFF4
+skinparam entityBackgroundColor #7ACFF4
+skinparam sequence {
+  ArrowColor #000000
+  ArrowThickness 1.2
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #000000
+  LifeLineBackgroundColor #7ACFF4
+}
+autonumber "<font:Dialog>0"
+<style>
+sequenceDiagram {
+  lifeline { LineThickness 1.0 }
+}
+</style>
+hide footbox
+actor "Receptionist" as actor
+actor "Payer" as payer
+boundary "PatientCard" as ui
+boundary "VnpayReturnPage" as returned
+control "Kong API Gateway" as kong
+control "receptionDesk.ts" as desk
+control "BillingController" as api
+control "ReceptionWorkAccess" as work
+control "BillingDomainService" as service
+control "VnpayGatewayService" as gateway
+entity "BillingPrismaService" as db
+participant "VNPAY" as vnpay
+control "vnpayReturn.ts" as browser
+control "VnpayIpnService" as ipn
+actor -> ui: Chọn Thanh toán VNPay / QR
+ui -->> actor: Hiển thị thông tin thanh toán
+actor -> ui: Chọn Tiếp tục thanh toán VNPay
+activate ui
+ui -> desk: Gọi createAppointmentVnpayAttempt()
+activate desk
+desk -> desk: Gọi createReceptionVnpayAttempt()
+desk -> kong: Gọi POST /api/billing/invoices/:id/vnpay-attempts
+kong -> api: Chuyển POST /invoices/:id/vnpay-attempts
+activate api
+api -> work: Gọi run() nếu hóa đơn gắn lịch
+activate work
+work -> service: Gọi createVnpayAttempt()
+activate service
+service -> gateway: Gọi createPaymentUrl()
+activate gateway
+gateway -->> service: Trả paymentUrl
+deactivate gateway
+service -> db: Tạo paymentAttempt trong giao dịch
+activate db
+db -->> service: Trả phiên thanh toán
+deactivate db
+service -->> work: Trả paymentUrl và txnRef
+deactivate service
+work -->> api: Trả phiên thanh toán
+deactivate work
+api -->> kong: Trả phiên thanh toán
+kong -->> desk: Chuyển phản hồi
+deactivate api
+desk -->> ui: Trả invoice và attempt
+deactivate desk
+ui -> ui: Lưu ngữ cảnh phiên vào sessionStorage
+ui -> vnpay: Chuyển trình duyệt tới paymentUrl
+deactivate ui
+payer -> vnpay: Thực hiện thanh toán
+vnpay -> returned: Trả trình duyệt về trang kết quả
+activate returned
+returned -> returned: Đối chiếu txnRef và ngữ cảnh
+returned -> browser: Gọi processVnpayBrowserReturn()
+activate browser
+browser -> kong: Gọi GET /api/payment-callbacks/vnpay/return
+kong -> api: Chuyển GET /return
+activate api
+api -> ipn: Gọi handle(query)
+activate ipn
+ipn -> gateway: Gọi verifyCallbackSignature()
+activate gateway
+gateway -->> ipn: Trả kết quả kiểm tra chữ ký
+deactivate gateway
+ipn -> db: Gọi $transaction() kiểm tra số tiền và kết quả
+activate db
+db -->> ipn: Trả kết quả xử lý giao dịch
+deactivate db
+ipn -->> api: Trả mã kết quả
+deactivate ipn
+api -->> kong: Trả mã kết quả
+kong -->> browser: Chuyển phản hồi
+deactivate api
+browser -->> returned: Hoàn tất xử lý kết quả trình duyệt
+deactivate browser
+returned -->> actor: Quay lại bàn tiếp đón
+deactivate returned
+right footer <img:vp-logo-footer.png>
+@enduml

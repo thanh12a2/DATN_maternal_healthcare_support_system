@@ -1,0 +1,88 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontColor #000000
+skinparam shadowing false
+skinparam style strictuml
+skinparam defaultFontName Dialog
+skinparam defaultFontSize 11
+skinparam sequenceGroupFontStyle plain
+skinparam sequenceGroupBodyFontStyle plain
+skinparam boundaryBackgroundColor #7ACFF4
+skinparam controlBackgroundColor #7ACFF4
+skinparam entityBackgroundColor #7ACFF4
+skinparam sequence {
+  ArrowColor #000000
+  ArrowThickness 1.2
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #000000
+  LifeLineBackgroundColor #7ACFF4
+}
+autonumber "<font:Dialog>0"
+<style>
+sequenceDiagram {
+  lifeline { LineThickness 1.0 }
+}
+</style>
+hide footbox
+actor "Clinic Manager" as actor
+boundary "DoctorLeaveApprovals" as ui
+control "Kong API Gateway" as kong
+control "doctor.ts" as client
+control "DoctorController" as api
+control "DoctorDomainService" as service
+entity "PrismaService" as db
+actor -> ui: Mở danh sách yêu cầu nghỉ
+activate ui
+ui -> ui: Gọi reload()
+ui -> client: Gọi listDoctorLeaveRequests()
+activate client
+client -> kong: Gọi GET /api/doctors/leave-requests
+kong -> api: Chuyển GET /doctors/leave-requests
+activate api
+api -> service: Gọi listLeaveRequests(query, identity)
+activate service
+service -> db: Gọi doctorLeaveRequest.findMany()
+activate db
+db -->> service: Trả danh sách
+deactivate db
+service -->> api: Trả yêu cầu
+deactivate service
+api -->> kong: Trả yêu cầu
+kong -->> client: Chuyển phản hồi
+deactivate api
+client -->> ui: Trả danh sách
+deactivate client
+ui -->> actor: Hiển thị yêu cầu chờ duyệt
+actor -> ui: Chọn Duyệt nghỉ
+ui -> ui: Gọi decide(item, 'approve')
+ui -> client: Gọi reviewDoctorLeave()
+activate client
+client -> kong: Gọi POST /api/doctors/leave-requests/:id/approve
+kong -> api: Chuyển POST /doctors/leave-requests/:id/approve
+activate api
+api -> service: Gọi reviewLeave(id, true, dto, identity)
+activate service
+service -> db: Gọi doctorLeaveRequest.findUnique()
+activate db
+db -->> service: Trả yêu cầu và ca
+deactivate db
+service -> service: Gọi assertNoAppointmentsInWindow()
+service -> db: Gọi $transaction() duyệt và tạo khoảng nghỉ
+activate db
+db -->> service: Trả yêu cầu đã duyệt
+deactivate db
+service -->> api: Trả yêu cầu
+deactivate service
+api -->> kong: Trả kết quả
+kong -->> client: Chuyển phản hồi
+deactivate api
+client -->> ui: Trả kết quả
+deactivate client
+ui -> ui: Gọi reload() và onChanged()
+ui -->> actor: Hiển thị đã duyệt nghỉ ca
+deactivate ui
+right footer <img:vp-logo-footer.png>
+@enduml

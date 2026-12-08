@@ -1,0 +1,82 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontColor #000000
+skinparam shadowing false
+skinparam style strictuml
+skinparam defaultFontName Dialog
+skinparam defaultFontSize 11
+skinparam sequenceGroupFontStyle plain
+skinparam sequenceGroupBodyFontStyle plain
+skinparam boundaryBackgroundColor #7ACFF4
+skinparam controlBackgroundColor #7ACFF4
+skinparam entityBackgroundColor #7ACFF4
+skinparam sequence {
+  ArrowColor #000000
+  ArrowThickness 1.2
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #000000
+  LifeLineBackgroundColor #7ACFF4
+}
+autonumber "<font:Dialog>0"
+<style>
+sequenceDiagram {
+  lifeline { LineThickness 1.0 }
+}
+</style>
+hide footbox
+actor "Receptionist" as actor
+boundary "AppointmentDrawer" as drawer
+boundary "ReceptionistWorkspacePage" as page
+control "Kong API Gateway" as kong
+control "receptionDesk.ts" as client
+control "AppointmentController" as controller
+control "ReceptionWorkAccess" as work
+control "AppointmentDomainService" as service
+entity "AppointmentPrismaService" as db
+actor -> drawer: Chọn Hủy lịch
+drawer -->> actor: Hiển thị xác nhận
+actor -> drawer: Xác nhận hủy
+drawer -> page: Gọi onCancel(a)
+activate page
+page -> page: Gọi run(a, fn)
+page -> client: Gọi cancelAppointment(request, a, reason)
+activate client
+client -> kong: Gọi POST /api/appointment/appointments/:id/cancel
+kong -> controller: Chuyển POST /appointments/:id/cancel
+activate controller
+controller -> work: Gọi run(id, userId, callback)
+activate work
+work -> service: Gọi cancel(id, dto, auth, key)
+activate service
+service -> service: Kiểm tra quyền nhân viên
+service -> service: Gọi transition() sang CANCELLED
+service -> db: Gọi $transaction()
+activate db
+db -->> service: Trả kết quả giao dịch
+deactivate db
+alt Cập nhật thành công
+  service -->> work: Trả lịch đã hủy
+  work -->> controller: Trả lịch đã hủy
+  controller -->> kong: Trả lịch đã hủy
+  kong -->> client: Chuyển phản hồi
+  client -->> page: Trả kết quả hủy
+  page -->> actor: Hiển thị Đã hủy lịch hẹn
+  page -> page: Gọi refreshAppointment()
+else Trạng thái hoặc phiên bản không hợp lệ
+  service -->> work: Ném INVALID_STATE_TRANSITION
+  work -->> controller: Trả lỗi
+  controller -->> kong: Trả lỗi
+  kong -->> client: Chuyển phản hồi
+  client -->> page: Trả lỗi
+  page -->> actor: Hiển thị lỗi
+end
+deactivate service
+deactivate work
+deactivate controller
+deactivate client
+deactivate page
+right footer <img:vp-logo-footer.png>
+@enduml
