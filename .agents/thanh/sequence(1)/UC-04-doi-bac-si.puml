@@ -1,0 +1,77 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontColor #202427
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam boundaryBackgroundColor #7ACFF4
+skinparam controlBackgroundColor #7ACFF4
+skinparam entityBackgroundColor #7ACFF4
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #202427
+  LifeLineBackgroundColor #7ACFF4
+}
+autonumber
+hide footbox
+actor "Receptionist" as actor
+boundary "PatientCard" as card
+boundary "RescheduleModal" as ui
+participant "Kong API Gateway" as kong
+control "receptionDesk.ts" as client
+control "AppointmentController" as api
+control "ReceptionWorkAccess" as work
+control "AppointmentDomainService" as service
+control "AppointmentDependencyGateway" as deps
+entity "AppointmentPrismaService" as db
+actor -> card: Chọn Dời lịch / Đổi bác sĩ
+card -> ui: Mở biểu mẫu
+ui --> actor: Hiển thị lịch và bác sĩ hiện tại
+actor -> ui: Chọn bác sĩ khác cùng giờ và lý do
+actor -> ui: Xác nhận dời lịch
+activate ui
+ui -> ui: Gọi handleFinish(values)
+ui -> client: Gọi rescheduleAppointment()
+activate client
+client -> kong: Gọi POST /api/appointment/appointments/:id/reassign
+kong -> api: Chuyển POST /appointments/:id/reassign
+activate api
+api -> work: Gọi run(id, userId, callback)
+activate work
+work -> service: Gọi reassign(id, dto, auth, key)
+activate service
+service -> db: Gọi appointment.findUnique()
+activate db
+db --> service: Trả lịch hiện tại
+deactivate db
+service -> deps: Gọi doctorEligibility()
+activate deps
+deps --> service: Trả thông tin bác sĩ
+deactivate deps
+service -> service: Gọi assertDoctorEligible()
+service -> deps: Gọi doctorAvailability()
+activate deps
+deps --> service: Trả khả dụng hoặc lỗi
+deactivate deps
+service -> db: Gọi $transaction() cập nhật bác sĩ
+activate db
+db --> service: Trả lịch đã cập nhật
+deactivate db
+service --> work: Trả lịch BOOKED
+deactivate service
+work --> api: Trả lịch cập nhật
+deactivate work
+api --> kong: Trả lịch cập nhật
+kong --> client: Chuyển phản hồi
+deactivate api
+client -> client: Gọi refreshAppointment()
+client --> ui: Trả lịch cập nhật
+deactivate client
+ui --> actor: Hiển thị dời lịch thành công
+deactivate ui
+right footer <img:vp-logo-footer.png{scale=0.26}>
+@enduml

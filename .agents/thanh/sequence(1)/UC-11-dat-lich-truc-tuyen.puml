@@ -1,0 +1,97 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontColor #202427
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam boundaryBackgroundColor #7ACFF4
+skinparam controlBackgroundColor #7ACFF4
+skinparam entityBackgroundColor #7ACFF4
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #202427
+  LifeLineBackgroundColor #7ACFF4
+}
+autonumber
+hide footbox
+actor "Pregnant Patient" as actor
+boundary "PatientBookingPage" as ui
+participant "Kong API Gateway" as kong
+control "appointment.ts" as client
+control "AppointmentController" as api
+control "AppointmentDomainService" as service
+entity "AppointmentPrismaService" as db
+actor -> ui: Chọn Đặt lịch khám
+activate ui
+ui --> actor: Hiển thị dịch vụ và chuyên khoa
+actor -> ui: Chọn dịch vụ và tiếp tục
+ui -> ui: Gọi handleNextToStep2()
+ui --> actor: Hiển thị bước chọn thời gian
+actor -> ui: Chọn cách xếp bác sĩ và ngày khám
+ui -> client: Gọi listBookableSlots()
+activate client
+client -> kong: Gọi GET /api/appointment/bookable-slots
+kong -> api: Chuyển GET /bookable-slots
+activate api
+api -> service: Gọi listBookableSlots()
+activate service
+service --> api: Trả khung giờ
+deactivate service
+api --> kong: Trả khung giờ
+kong --> client: Chuyển phản hồi
+deactivate api
+client --> ui: Trả khung giờ
+deactivate client
+ui --> actor: Hiển thị các khung giờ
+actor -> ui: Chọn khung giờ
+ui -> ui: Gọi handleSelectSlot()
+ui --> actor: Hiển thị giờ chọn và bộ đếm
+actor -> ui: Chọn tiếp tục
+ui -> ui: Gọi handleNextToStep3()
+ui --> actor: Hiển thị thông tin đặt lịch
+actor -> ui: Nhập lý do và xác nhận
+ui -> ui: Gọi handleConfirmBooking()
+ui -> client: Gọi createSlotHold()
+activate client
+client -> kong: Gọi POST /api/appointment/slot-holds
+kong -> api: Chuyển POST /slot-holds
+activate api
+api -> service: Gọi createHold(dto, auth, key)
+activate service
+service -> db: Gọi $transaction() tạo slotHold
+activate db
+db --> service: Trả lượt giữ chỗ
+deactivate db
+service --> api: Trả hold
+deactivate service
+api --> kong: Trả hold
+kong --> client: Chuyển phản hồi
+deactivate api
+client --> ui: Trả holdId
+deactivate client
+ui -> client: Gọi createAppointment(request, holdId, reason)
+activate client
+client -> kong: Gọi POST /api/appointment/appointments
+kong -> api: Chuyển POST /appointments
+activate api
+api -> service: Gọi createAppointment(dto, auth, key)
+activate service
+service -> db: Gọi $transaction() tạo lịch từ hold
+activate db
+db --> service: Trả lịch đã tạo
+deactivate db
+service --> api: Trả lịch hẹn
+deactivate service
+api --> kong: Trả lịch hẹn
+kong --> client: Chuyển phản hồi
+deactivate api
+client --> ui: Trả lịch hẹn
+deactivate client
+ui --> actor: Hiển thị phiếu hẹn điện tử
+deactivate ui
+right footer <img:vp-logo-footer.png{scale=0.26}>
+@enduml

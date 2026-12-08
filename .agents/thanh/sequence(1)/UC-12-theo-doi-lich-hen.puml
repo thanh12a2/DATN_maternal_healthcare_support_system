@@ -1,0 +1,118 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontColor #202427
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam boundaryBackgroundColor #7ACFF4
+skinparam controlBackgroundColor #7ACFF4
+skinparam entityBackgroundColor #7ACFF4
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #202427
+  LifeLineBackgroundColor #7ACFF4
+}
+autonumber
+hide footbox
+actor "Pregnant Patient" as actor
+boundary "PatientAppointmentsPage" as ui
+boundary "AppointmentDetailPage" as detail
+participant "Kong API Gateway" as kong
+control "appointment.ts" as client
+control "AppointmentController" as api
+control "AppointmentDomainService" as service
+entity "AppointmentPrismaService" as db
+control "QueueController" as queue
+control "QueueService" as qs
+entity "QueuePrismaService" as qdb
+actor -> ui: Chọn Lịch hẹn của tôi
+activate ui
+ui -> client: Gọi listAppointments()
+activate client
+client -> kong: Gọi GET /api/appointment/appointments
+kong -> api: Chuyển GET /appointments
+activate api
+api -> service: Gọi list(query, auth)
+activate service
+service -> service: Gọi resolvePatientId()
+service -> db: Gọi appointment.findMany()
+activate db
+db --> service: Trả danh sách lịch
+deactivate db
+service --> api: Trả trang lịch
+deactivate service
+api --> kong: Trả trang lịch
+kong --> client: Chuyển phản hồi
+deactivate api
+client --> ui: Trả danh sách lịch
+deactivate client
+ui -> client: Gọi fetchAppointmentsQueueMap()
+activate client
+client -> kong: Gọi GET /api/queue/me/journeys/active
+kong -> queue: Chuyển GET /me/journeys/active
+activate queue
+queue -> qs: Gọi getActiveJourney(patientId)
+activate qs
+qs -> qdb: Gọi queueJourney.findFirst()
+activate qdb
+qdb --> qs: Trả lượt chờ
+deactivate qdb
+qs --> queue: Trả hành trình
+deactivate qs
+queue --> kong: Trả lượt chờ
+kong --> client: Chuyển phản hồi
+deactivate queue
+client --> ui: Trả thông tin hàng chờ hoặc dữ liệu rỗng
+deactivate client
+ui --> actor: Hiển thị lịch, bộ lọc và số thứ tự nếu có
+actor -> ui: Chọn nhóm lịch hoặc nhập từ khóa
+ui --> actor: Hiển thị lịch phù hợp
+actor -> ui: Chọn Phiếu hẹn
+ui -> detail: Điều hướng /lich-hen/:id
+activate detail
+detail -> client: Gọi getAppointment(request, id)
+activate client
+client -> kong: Gọi GET /api/appointment/appointments/:id
+kong -> api: Chuyển GET /appointments/:id
+activate api
+api -> service: Gọi get(id, auth)
+activate service
+service -> db: Gọi appointment.findUnique()
+activate db
+db --> service: Trả lịch
+deactivate db
+service -> service: Gọi authorizePatient()
+service --> api: Trả lịch
+deactivate service
+api --> kong: Trả lịch
+kong --> client: Chuyển phản hồi
+deactivate api
+client --> detail: Trả lịch
+deactivate client
+detail -> client: Gọi fetchAppointmentQueueInfo()
+activate client
+client -> kong: Gọi GET /api/queue/me/appointments/:id/journey
+kong -> queue: Chuyển GET /me/appointments/:id/journey
+activate queue
+queue -> qs: Gọi getJourneyByAppointmentId(id)
+activate qs
+qs -> qdb: Gọi queueJourney.findUnique()
+activate qdb
+qdb --> qs: Trả hành trình
+deactivate qdb
+qs --> queue: Trả hành trình
+deactivate qs
+queue --> kong: Trả hành trình được phép xem
+kong --> client: Chuyển phản hồi
+deactivate queue
+client --> detail: Trả lượt chờ hoặc null
+deactivate client
+detail --> actor: Hiển thị phiếu hẹn và thông tin hiện có
+deactivate detail
+deactivate ui
+right footer <img:vp-logo-footer.png{scale=0.26}>
+@enduml

@@ -1,0 +1,88 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontColor #202427
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam boundaryBackgroundColor #7ACFF4
+skinparam controlBackgroundColor #7ACFF4
+skinparam entityBackgroundColor #7ACFF4
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #202427
+  LifeLineBackgroundColor #7ACFF4
+}
+autonumber
+hide footbox
+actor "Unauthenticated User" as actor
+boundary "RegisterForm" as form
+boundary "AuthPage" as page
+participant "Kong API Gateway" as kong
+control "AuthSessionProvider" as session
+control "auth.ts" as client
+control "AuthController" as api
+control "AuthService" as service
+control "PasswordHasherService" as hash
+control "AccountsRepository" as repo
+entity "PrismaService" as db
+actor -> form: Nhập email và mật khẩu
+actor -> form: Xác nhận điều khoản và chọn đăng ký
+activate form
+form -> form: Gọi handleSubmit()
+form -> page: Gọi onSubmit(values)
+activate page
+page -> session: Gọi signUp(values)
+activate session
+session -> client: Gọi register(values)
+activate client
+client -> kong: Gọi POST /auth/register
+kong -> api: Chuyển POST /auth/register
+activate api
+api -> service: Gọi register(dto)
+activate service
+service -> hash: Gọi hashPassword(password)
+activate hash
+hash --> service: Trả mật khẩu đã băm
+deactivate hash
+service -> repo: Gọi createAccountWithCredential()
+activate repo
+repo -> db: Ghi tài khoản và thông tin xác thực
+activate db
+db --> repo: Trả tài khoản
+deactivate db
+repo --> service: Trả tài khoản PATIENT
+deactivate repo
+service --> api: Trả user
+deactivate service
+api --> kong: Trả user
+kong --> client: Chuyển phản hồi
+deactivate api
+client --> session: Trả user
+deactivate client
+session -> client: Gọi login(values)
+activate client
+client -> kong: Gọi POST /auth/login
+kong -> api: Chuyển POST /auth/login
+activate api
+api -> service: Gọi login(dto)
+activate service
+service --> api: Trả phiên và user
+deactivate service
+api --> kong: Trả phiên và user
+kong --> client: Chuyển phản hồi
+deactivate api
+client --> session: Trả phiên và user
+deactivate client
+session --> page: Trả user
+deactivate session
+page -> page: Gọi redirectAfterAuth(user)
+page --> form: Hoàn tất đăng ký
+deactivate page
+form --> actor: Hiển thị cổng thai phụ
+deactivate form
+right footer <img:vp-logo-footer.png{scale=0.26}>
+@enduml

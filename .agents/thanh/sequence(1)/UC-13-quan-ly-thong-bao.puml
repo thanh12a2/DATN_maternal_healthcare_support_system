@@ -1,0 +1,151 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontColor #202427
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam boundaryBackgroundColor #7ACFF4
+skinparam controlBackgroundColor #7ACFF4
+skinparam entityBackgroundColor #7ACFF4
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #202427
+  LifeLineBackgroundColor #7ACFF4
+}
+autonumber
+hide footbox
+actor "Pregnant Patient" as actor
+boundary "NotificationBell" as bell
+boundary "NotificationInbox" as ui
+participant "Kong API Gateway" as kong
+control "AuthSessionProvider" as session
+control "NotificationController" as api
+control "InboxService" as service
+entity "AppPrismaService" as db
+actor -> bell: Chọn Thông báo
+bell -> ui: Mở hộp thư
+activate ui
+ui -> ui: Gọi load()
+par Tải trang thông báo
+  ui -> session: Gọi GET /api/notifications/in-app?page=1
+  activate session
+  session -> kong: Gọi GET /api/notifications/in-app?page=1
+  kong -> api: Chuyển tới listInbox()
+  activate api
+  api -> service: Gọi list(userId, page, role)
+  activate service
+  service -> db: Gọi notification.findMany() và count()
+  activate db
+  db --> service: Trả danh sách và tổng số
+  deactivate db
+  service --> api: Trả trang thông báo
+  deactivate service
+  api --> kong: Trả trang thông báo
+  kong --> session: Chuyển phản hồi
+  deactivate api
+  session --> ui: Trả trang thông báo
+  deactivate session
+else Đếm mục chưa đọc
+  ui -> session: Gọi GET /api/notifications/in-app/unread-count
+  activate session
+  session -> kong: Gọi GET /api/notifications/in-app/unread-count
+  kong -> api: Chuyển tới count()
+  activate api
+  api -> service: Gọi unreadCount(userId, role)
+  activate service
+  service -> db: Gọi notification.count()
+  activate db
+  db --> service: Trả số chưa đọc
+  deactivate db
+  service --> api: Trả count
+  deactivate service
+  api --> kong: Trả count
+  kong --> session: Chuyển phản hồi
+  deactivate api
+  session --> ui: Trả số chưa đọc
+  deactivate session
+end
+ui --> actor: Hiển thị hộp thư
+alt Đánh dấu một thông báo
+  actor -> ui: Chọn thông báo chưa đọc
+  ui -> ui: Gọi open(item) và read(item.id)
+  ui -> session: Gọi POST /api/notifications/in-app/:id/read
+  activate session
+  session -> kong: Gọi POST /api/notifications/in-app/:id/read
+  kong -> api: Chuyển tới read()
+  activate api
+  api -> service: Gọi read(userId, id)
+  activate service
+  service -> db: Gọi notification.findFirst() và updateMany()
+  activate db
+  db --> service: Trả kết quả cập nhật
+  deactivate db
+  service --> api: Trả success
+  deactivate service
+  api --> kong: Trả success
+  kong --> session: Chuyển phản hồi
+  deactivate api
+  session --> ui: Trả kết quả
+  deactivate session
+  ui -> ui: Gọi load()
+  ui --> actor: Hiển thị thông báo đã đọc
+  opt Thông báo về lịch hẹn hoặc hàng chờ
+    ui -> ui: Gọi navigate('/lich-hen')
+    ui --> actor: Hiển thị lịch hẹn
+  end
+else Đánh dấu tất cả
+  actor -> ui: Chọn Đánh dấu tất cả đã đọc
+  ui -> ui: Gọi read()
+  ui -> session: Gọi POST /api/notifications/in-app/read-all
+  activate session
+  session -> kong: Gọi POST /api/notifications/in-app/read-all
+  kong -> api: Chuyển tới readAll()
+  activate api
+  api -> service: Gọi readAll(userId, role)
+  activate service
+  service -> db: Gọi notification.updateMany() đặt readAt
+  activate db
+  db --> service: Trả số mục đã cập nhật
+  deactivate db
+  service --> api: Trả updated
+  deactivate service
+  api --> kong: Trả updated
+  kong --> session: Chuyển phản hồi
+  deactivate api
+  session --> ui: Trả kết quả
+  deactivate session
+  ui -> ui: Gọi load()
+  ui --> actor: Hiển thị hộp thư đã cập nhật
+else Xóa tất cả
+  actor -> ui: Chọn Xóa tất cả
+  ui --> actor: Hiển thị xác nhận xóa
+  actor -> ui: Xác nhận Xóa tất cả
+  ui -> ui: Gọi deleteAll()
+  ui -> session: Gọi POST /api/notifications/in-app/delete-all
+  activate session
+  session -> kong: Gọi POST /api/notifications/in-app/delete-all
+  kong -> api: Chuyển tới deleteAll()
+  activate api
+  api -> service: Gọi deleteAll(userId, role)
+  activate service
+  service -> db: Gọi notification.updateMany() đặt deletedAt
+  activate db
+  db --> service: Trả số mục đã xóa
+  deactivate db
+  service --> api: Trả deleted
+  deactivate service
+  api --> kong: Trả deleted
+  kong --> session: Chuyển phản hồi
+  deactivate api
+  session --> ui: Trả kết quả
+  deactivate session
+  ui -> ui: Về trang đầu hoặc gọi load()
+  ui --> actor: Hiển thị hộp thư đã cập nhật
+end
+deactivate ui
+right footer <img:vp-logo-footer.png{scale=0.26}>
+@enduml

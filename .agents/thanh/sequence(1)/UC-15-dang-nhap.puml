@@ -1,0 +1,88 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontColor #202427
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam boundaryBackgroundColor #7ACFF4
+skinparam controlBackgroundColor #7ACFF4
+skinparam entityBackgroundColor #7ACFF4
+skinparam sequence {
+  ArrowColor #202427
+  ActorBorderColor #202427
+  ActorBackgroundColor #7ACFF4
+  ParticipantBorderColor #202427
+  ParticipantBackgroundColor #7ACFF4
+  LifeLineBorderColor #202427
+  LifeLineBackgroundColor #7ACFF4
+}
+autonumber
+hide footbox
+actor "Unauthenticated User" as actor
+boundary "LoginForm" as form
+boundary "AuthPage" as page
+participant "Kong API Gateway" as kong
+control "AuthSessionProvider" as session
+control "auth.ts" as client
+control "AuthController" as api
+control "AuthService" as service
+control "AccountsRepository" as repo
+control "PasswordHasherService" as hash
+control "AccessTokenService" as token
+control "SessionsService" as sessions
+entity "PrismaService" as db
+actor -> form: Nhập email và mật khẩu
+actor -> form: Chọn Đăng nhập
+activate form
+form -> form: Gọi handleSubmit()
+form -> page: Gọi onSubmit(values, remember)
+activate page
+page -> session: Gọi signIn(values, remember)
+activate session
+session -> client: Gọi login(values)
+activate client
+client -> kong: Gọi POST /auth/login
+kong -> api: Chuyển POST /auth/login
+activate api
+api -> service: Gọi login(dto)
+activate service
+service -> repo: Gọi findAccountForLoginByEmail()
+activate repo
+repo -> db: Đọc tài khoản và thông tin xác thực
+activate db
+db --> repo: Trả tài khoản
+deactivate db
+repo --> service: Trả tài khoản
+deactivate repo
+service -> hash: Gọi verifyPassword()
+activate hash
+hash --> service: Trả kết quả xác minh
+deactivate hash
+service -> repo: Gọi markLastLoginAt()
+activate repo
+repo --> service: Hoàn tất cập nhật
+deactivate repo
+service -> token: Gọi signAccessToken()
+activate token
+token --> service: Trả accessToken
+deactivate token
+service -> sessions: Gọi createRefreshSession()
+activate sessions
+sessions --> service: Trả refreshToken
+deactivate sessions
+service --> api: Trả token và user
+deactivate service
+api --> kong: Trả token và user
+kong --> client: Chuyển phản hồi
+deactivate api
+client --> session: Trả phiên
+deactivate client
+session --> page: Trả user
+deactivate session
+page -> page: Gọi redirectAfterAuth(user)
+page --> form: Hoàn tất đăng nhập
+deactivate page
+form --> actor: Hiển thị trang theo vai trò
+deactivate form
+right footer <img:vp-logo-footer.png{scale=0.26}>
+@enduml
